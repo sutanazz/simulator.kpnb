@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Simulator Jaringan KPNB</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* Tokens. Layout idea: kontrol di kiri, peta jaringan skematik dan KPI di kanan, tab analisis di bawah. */
+:root{
+  --font:'Plus Jakarta Sans',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --bg:#f1f4f8; --card:#ffffff; --soft:#f4f6f9; --ink:#14181c; --muted:#5d6975; --line:#e1e6ec;
+  --brand:#1f5fa6; --brand-ink:#ffffff;
+  --ok:#0f7a49; --ok-bg:#e1f4ea; --warn:#8f5a00; --warn-bg:#fff1d2; --bad:#b32222; --bad-bg:#fde7e7;
+  --ca:#1f5fa6; --cb:#00936c; --cc:#d32f2f; --cd:#7c3aed; --ba:#1f5fa6; --bb:#0b7a55; --bc:#b42318; --bd:#6d28d9;
+  --node:#ffffff; --hub:#1b1f23; --subhub:#555b61;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1319; --card:#161d26; --soft:#1c2530; --ink:#e9eef3; --muted:#9aa7b4; --line:#27313c;
+    --brand:#2f74c0; --ok:#4cc38a; --ok-bg:#12301f; --warn:#f0b34a; --warn-bg:#352708; --bad:#ff8a8a; --bad-bg:#3a1717;
+    --ca:#5aa2f0; --cb:#2cc79a; --cc:#f27878; --cd:#b794f6; --ba:#2f74c0; --bb:#0f8a63; --bc:#c0392b; --bd:#7c3aed; --node:#161d26; --hub:#e9eef3; --subhub:#9aa7b4; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1319; --card:#161d26; --soft:#1c2530; --ink:#e9eef3; --muted:#9aa7b4; --line:#27313c;
+  --brand:#2f74c0; --ok:#4cc38a; --ok-bg:#12301f; --warn:#f0b34a; --warn-bg:#352708; --bad:#ff8a8a; --bad-bg:#3a1717;
+  --ca:#5aa2f0; --cb:#2cc79a; --cc:#f27878; --cd:#b794f6; --ba:#2f74c0; --bb:#0f8a63; --bc:#c0392b; --bd:#7c3aed; --node:#161d26; --hub:#e9eef3; --subhub:#9aa7b4; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.wrap{max-width:1320px;margin:0 auto;padding:20px 16px 48px}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;justify-content:space-between;margin-bottom:16px}
+.hero{margin:0 0 18px;border-radius:18px;overflow:hidden;border:1px solid var(--line);background:#4d7589}
+.hero img{display:block;width:100%;height:auto}
+.brand .ttl{margin:0;font-size:22px;line-height:1.2;font-weight:800;letter-spacing:-.01em}
+.brand h1{font-size:22px;line-height:1.2;margin:0;font-weight:800;letter-spacing:-.01em}
+.brand p{margin:2px 0 0;color:var(--muted);font-size:13.5px}
+.seg{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;padding:8px 14px;border-radius:9px;cursor:pointer;font-weight:600;color:var(--muted);display:flex;gap:8px;align-items:center}
+.seg button[aria-pressed="true"],.seg button[aria-selected="true"]{background:var(--brand);color:var(--brand-ink)}
+#altSeg button[aria-pressed="true"]{background:var(--ab,var(--brand));color:#fff}
+#altSeg button[aria-pressed="true"] .dot{box-shadow:0 0 0 2px #fff}
+.seg .dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.layout{display:grid;grid-template-columns:320px minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:980px){.layout{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px}
+.controls{padding:16px;position:sticky;top:12px;display:flex;flex-direction:column;gap:16px}
+@media (max-width:980px){.controls{position:static}}
+.controls h2{margin:0;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--soft);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;cursor:pointer}
+.chip:hover{border-color:var(--brand)}
+.field{display:flex;flex-direction:column;gap:6px}
+.field .row{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.field label{font-weight:600;font-size:14px}
+.field output{font-weight:800;font-variant-numeric:tabular-nums}
+.field small{color:var(--muted);font-size:12px}
+input[type=range]{width:100%;accent-color:var(--brand);height:28px;margin:0}
+.badge{display:inline-block;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.badge.exact{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.limits{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.limits button{border:1px solid var(--line);background:var(--soft);border-radius:10px;padding:7px 0;font-weight:700;cursor:pointer}
+.limits button[aria-pressed="true"]{background:var(--brand);color:var(--brand-ink);border-color:var(--brand)}
+.reset{border:1px solid var(--line);background:transparent;border-radius:10px;padding:9px;cursor:pointer;font-weight:600}
+.stage{display:flex;flex-direction:column;gap:16px;min-width:0}
+.mapcard{overflow:hidden}
+.banner{background:var(--bn,var(--brand));color:#fff;transition:background .25s;padding:14px 20px;display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:space-between;align-items:baseline}
+.banner h2{margin:0;font-size:22px;font-weight:800;letter-spacing:.01em}
+.banner span{font-size:14.5px;opacity:.95}
+.mapscroll{overflow-x:auto;position:relative;padding:6px 10px 0}
+.mapscroll svg{display:block;width:100%;min-width:820px;height:auto}
+.overlay{position:absolute;inset:0;background:color-mix(in srgb,var(--card) 86%,transparent);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.overlay div{max-width:460px;background:var(--bad-bg);color:var(--bad);border-radius:14px;padding:16px 20px;font-weight:700}
+.overlay[hidden]{display:none}
+.mapbar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
+.play{border:0;background:var(--bn,var(--brand));color:#fff;border-radius:999px;padding:9px 18px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;gap:8px;min-height:40px}
+.play:hover{filter:brightness(1.08)}
+.mapbar select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:7px 8px;font-weight:600;min-height:38px}
+.mapbar .hint i{display:inline-block;width:14px;height:14px;border-radius:50%;vertical-align:-2px;margin-right:4px;box-sizing:border-box}
+.lg{cursor:pointer;border:2px solid transparent}
+.lg[aria-pressed="true"]{border-color:var(--ink)}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px;padding:10px 14px 4px}
+.lg{background:var(--soft);border-radius:12px;padding:10px 12px;display:flex;gap:10px}
+.lg i{width:6px;border-radius:3px;flex:none}
+.lg b{display:block;font-size:14px}
+.lg span{display:block;color:var(--muted);font-size:12.5px}
+.foot{padding:6px 16px 14px;color:var(--muted);font-size:12.5px;display:flex;flex-wrap:wrap;gap:4px 18px}
+.summary{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px}
+.score{display:flex;align-items:center;gap:12px}
+.score b{font-size:30px;line-height:1;font-variant-numeric:tabular-nums}
+.pill{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:12.5px;padding:3px 10px;border-radius:999px}
+.pill.ok{background:var(--ok-bg);color:var(--ok)}
+.pill.bad{background:var(--bad-bg);color:var(--bad)}
+.pill.warn{background:var(--warn-bg);color:var(--warn)}
+.kgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;padding:0 16px 16px}
+.kpi{background:var(--soft);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:4px;border-left:4px solid var(--line)}
+.kpi.ok{border-left-color:var(--ok)}.kpi.bad{border-left-color:var(--bad)}.kpi.warn{border-left-color:var(--warn)}
+.kpi .l{font-size:12.5px;color:var(--muted);font-weight:600}
+.kpi .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.kpi .v small{font-size:13px;font-weight:600;color:var(--muted)}
+.kpi .t{font-size:12.5px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.role{padding:14px 16px;display:grid;gap:12px}
+.role p{margin:0;color:var(--muted);font-size:14px}
+.role .rg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px}
+.tabs{padding:10px 12px 0;display:flex;gap:4px;overflow-x:auto;border-bottom:1px solid var(--line)}
+.tabs button{border:0;background:transparent;padding:10px 14px;font-weight:700;color:var(--muted);cursor:pointer;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--brand)}
+.panel{padding:16px}
+.panel h3{margin:0 0 4px;font-size:16px}
+.panel p.note{margin:0 0 12px;color:var(--muted);font-size:13.5px;max-width:78ch}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+.tile{background:var(--soft);border-radius:12px;padding:12px}
+.tile .l{font-size:12.5px;color:var(--muted);font-weight:600}
+.tile .v{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.tile .s{font-size:12.5px;color:var(--muted)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:14px}
+th,td{text-align:right;padding:9px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12.5px;color:var(--muted);font-weight:700}
+.tscroll{overflow-x:auto}
+td.win{background:var(--ok-bg);font-weight:800;color:var(--ok)}
+td.na{color:var(--muted)}
+svg.chart text{fill:var(--muted);font-family:var(--font);font-size:13px}
+svg.chart .lbl{font-weight:700}
+.gantt{display:grid;grid-template-columns:150px repeat(12,minmax(34px,1fr));gap:4px 2px;align-items:center;font-size:13px;min-width:640px}
+.gantt .mh{text-align:center;color:var(--muted);font-weight:700;font-size:12px}
+.gantt .bar{height:22px;border-radius:6px;background:var(--brand);opacity:.9}
+.gantt .bar.sw{background:var(--cc)}
+.gantt .cell{height:22px;border-left:1px dashed var(--line)}
+.trig{display:grid;gap:8px}
+.trig div{display:flex;gap:12px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:10px 12px;border-left:4px solid var(--line)}
+.trig div.on{border-left-color:var(--warn);background:var(--warn-bg)}
+.trig b{display:block}
+.trig span{color:var(--muted);font-size:13px}
+.trig .on span{color:var(--ink)}
+.bar2{height:8px;background:var(--line);border-radius:5px;overflow:hidden;min-width:90px}
+.bar2 i{display:block;height:100%;background:var(--ok)}
+.bar2 i.bad{background:var(--bad)}
+.legend-row{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin-top:6px}
+.legend-row i{display:inline-block;width:14px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle}
+.hint{font-size:12.5px;color:var(--muted)}
+.builder{padding:16px;display:grid;gap:12px}
+.bhead{display:flex;flex-wrap:wrap;gap:8px 16px;justify-content:space-between;align-items:center}
+.bhead h3{margin:0;font-size:16px}
+.brow{display:grid;grid-template-columns:24px minmax(170px,1.5fr) 74px 92px 74px minmax(160px,1.2fr);gap:8px 10px;align-items:center;padding:8px 12px;border-radius:12px;background:var(--soft);border-left:6px solid var(--line)}
+.brow.off{opacity:.6}
+.brow select{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:6px 6px;font-weight:600;min-height:36px;width:100%}
+.brow input[type=checkbox]{width:20px;height:20px;accent-color:var(--brand)}
+.brow .nm b{display:block;font-size:14px}
+.brow .nm span{font-size:12px;color:var(--muted)}
+.brow .sts{font-size:12.5px;color:var(--muted)}
+.brow .sts b{color:var(--ink)}
+.brow .sts .bad{color:var(--bad);font-weight:800}
+.bcols{display:grid;grid-template-columns:24px minmax(170px,1.5fr) 74px 92px 74px minmax(160px,1.2fr);gap:8px 10px;padding:0 12px;font-size:12px;font-weight:700;color:var(--muted)}
+@media (max-width:860px){.bcols{display:none}.brow{grid-template-columns:24px 1fr 1fr 1fr}.brow .nm{grid-column:2 / 5}.brow .sts{grid-column:1 / 5}}
+.vlist{margin:0;padding:10px 14px;background:var(--bad-bg);color:var(--bad);border-radius:12px;font-size:13.5px;font-weight:600;list-style:none;display:grid;gap:3px}
+.kgrid{margin-top:2px}
+button.kpi{font:inherit;color:inherit;text-align:left;border:0;border-left:4px solid var(--line);cursor:pointer;width:100%}
+button.kpi.ok{border-left-color:var(--ok)}button.kpi.bad{border-left-color:var(--bad)}button.kpi.warn{border-left-color:var(--warn)}
+button.kpi:hover{box-shadow:0 0 0 2px var(--brand) inset}
+.kpi .more{font-size:12px;font-weight:700;color:var(--brand)}
+dialog{border:1px solid var(--line);border-radius:18px;background:var(--card);color:var(--ink);padding:0;width:min(760px,94vw);max-height:88vh;font-family:var(--font)}
+dialog::backdrop{background:rgba(10,14,20,.55)}
+.dhead{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card)}
+.dhead h3{margin:0;font-size:18px}
+.dhead button{border:1px solid var(--line);background:var(--soft);border-radius:10px;width:38px;height:38px;cursor:pointer;font-size:16px}
+#dlgB{padding:16px 20px 22px}
+#dlgB h4{margin:18px 0 6px;font-size:14px}
+.dtop{display:flex;justify-content:space-between;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.dv{font-size:34px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums}
+.dv small{font-size:15px;color:var(--muted);font-weight:600}
+.dmeta{color:var(--muted);font-size:13.5px}
+.dnote{margin:10px 0 12px;font-size:14px;color:var(--muted)}
+@media (prefers-reduced-motion:no-preference){.kpi,.pill{transition:background .2s,border-color .2s}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <img src="hero.jpg" width="1600" height="900" alt="O.K.E Strategi. Solusi LUMBA-LUMBA, GURITA, dan PARI untuk mengubah inefisiensi armada menjadi surplus operasi dengan biaya terendah dan emisi minimal. Tim Polines Consulting: Qolun Hafiludin, Ardhi Nurus Sa'id, Panggih Begjo Wiguno, Tiara Amelia.">
+  </header>
+  <div class="top">
+    <div class="brand">
+      <h2 class="ttl">Simulator Jaringan KPNB</h2>
+      <p>Geser asumsi, lihat jaringan, KPI, dan kelayakan berubah. Berdasar model optimasi dan proyeksi keuangan tim Polines Consulting.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <div class="seg" id="altSeg" role="group" aria-label="Pilih alternatif"></div>
+    </div>
+  </div>
+
+  <div class="layout">
+    <aside class="card controls" aria-label="Asumsi simulasi">
+      <div class="field">
+        <h2>Skenario cepat</h2>
+        <div class="chips" id="presets">
+          <button class="chip" data-p="base">Dasar</button>
+          <button class="chip" data-p="cons">Konservatif</button>
+          <button class="chip" data-p="opt">Optimistis</button>
+        </div>
+      </div>
+      <div class="field">
+        <div class="row"><label for="demand">Beban muatan</label><output id="demandOut"></output></div>
+        <input id="demand" type="range" min="708" max="933" step="1">
+        <div class="row"><small>708 = permintaan 85% &middot; 828 = dasar &middot; 933 = muatan balik +50%</small></div>
+        <div id="demandBadge"></div>
+      </div>
+      <div class="field">
+        <div class="row"><label for="fuel">Harga BBM</label><output id="fuelOut"></output></div>
+        <input id="fuel" type="range" min="8.8" max="16.5" step="0.1">
+        <small>Rp juta per ton. Dasar 11,0</small>
+      </div>
+      <div class="field">
+        <label id="limLabel">Batas waktu tempuh satu arah (hari)</label>
+        <div class="limits" id="limits" role="group" aria-labelledby="limLabel"></div>
+        <small id="limNote"></small>
+      </div>
+      <div class="field">
+        <div class="row"><label for="tm">Bulan peralihan jaringan</label><output id="tmOut"></output></div>
+        <input id="tm" type="range" min="4" max="12" step="1">
+        <small>Tahun 2027. Dasar Mei</small>
+      </div>
+      <div class="field">
+        <div class="row"><label for="mult">Pengali biaya program</label><output id="multOut"></output></div>
+        <input id="mult" type="range" min="0.5" max="3" step="0.1">
+        <small>Biaya program adalah asumsi tim. Dasar 1,0&times;</small>
+      </div>
+      <button class="reset" id="reset">Kembalikan ke skenario dasar</button>
+      <p class="hint" style="margin:0">Hasil optimasi (rute, kapal, alokasi) dihitung di luar browser untuk tiga titik beban. Di antara titik itu nilai diinterpolasi dan diberi tanda estimasi.</p>
+    </aside>
+
+    <div class="stage">
+      <section class="card mapcard" aria-label="Peta jaringan">
+        <div class="banner"><h2 id="bTitle"></h2><span id="bSub"></span></div>
+        <div class="mapbar">
+          <button class="play" id="playBtn" aria-pressed="false"><span id="playIco">&#9654;</span><span id="playTxt">Putar arah rute</span></button>
+          <label class="hint" style="display:flex;gap:6px;align-items:center">Kecepatan <select id="spd" aria-label="Kecepatan animasi"><option value="0.5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+          <span class="hint"><i style="background:var(--brand)"></i>panah berwarna = arah pergi (barat ke timur) &nbsp; <i style="border:3px solid var(--brand);background:#fff"></i>panah putih = arah balik. Klik kartu rute di bawah peta untuk menyorot satu rute.</span>
+        </div>
+        <div class="mapscroll"><svg id="map" viewBox="0 30 1640 700" role="img" aria-label="Skema jaringan pelabuhan dan rute"></svg>
+          <div class="overlay" id="overlay" hidden><div id="overlayMsg"></div></div>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="foot"><span>&#9679; hub barat</span><span>&#9676; lingkar merah putus-putus = 3TP</span><span>&#8644; TEU pindah kapal / batas lahan per minggu</span><span>angka kecil = singgah per minggu &middot; pemenuhan</span><span id="footNote"></span><span>skematik, tidak berskala</span></div>
+      </section>
+
+      <section class="card builder" aria-label="Rancang rute sendiri">
+        <div class="bhead">
+          <div><h3>Rancang rute sendiri</h3><p class="hint" style="margin:2px 0 0;max-width:68ch">Aktifkan rute, pilih tipe kapal, kecepatan, dan frekuensi. Mengubah apa saja membuat alternatif D · KUSTOM dari susunan yang sedang tampil, dan seluruh angka dihitung ulang.</p></div>
+          <div class="chips" id="bpre"><button class="chip" data-from="A">Mulai dari A</button><button class="chip" data-from="B">Mulai dari B</button><button class="chip" data-from="C">Mulai dari C</button><button class="chip" data-from="none">Kosongkan</button></div>
+        </div>
+        <div class="bcols"><span></span><span>Rute</span><span>Kapal</span><span>Kecepatan</span><span>Kali/mgg</span><span>Hasil</span></div>
+        <div id="brows" style="display:grid;gap:6px"></div>
+        <ul class="vlist" id="vlist" hidden></ul>
+      </section>
+
+      <section class="card" aria-label="8 KPI kasus">
+        <div class="summary">
+          <div class="score"><b id="score">0/8</b><div><div style="font-weight:700" id="scoreT"></div><div class="hint" id="scoreS"></div></div></div>
+        </div>
+        <div class="kgrid" id="kgrid"></div>
+      </section>
+
+      <section class="card" aria-label="Sudut pandang pemangku kepentingan">
+        <div class="summary">
+          <div><div style="font-weight:800;font-size:16px">Sudut pandang pemangku kepentingan</div><div class="hint">Setiap peran melihat angka yang paling ia pedulikan, di luar 8 KPI di atas.</div></div>
+          <div class="seg" id="roleSeg" role="group" aria-label="Sudut pandang"></div>
+        </div>
+        <div class="role" id="role"></div>
+      </section>
+
+      <section class="card" aria-label="Analisis">
+        <div class="tabs" role="tablist" id="tabs">
+          <button role="tab" data-t="keu" aria-selected="true">Keuangan</button>
+          <button role="tab" data-t="cmp" aria-selected="false">Perbandingan</button>
+          <button role="tab" data-t="sen" aria-selected="false">Titik patah</button>
+          <button role="tab" data-t="port" aria-selected="false">Pelabuhan</button>
+          <button role="tab" data-t="plan" aria-selected="false">Pelaksanaan</button>
+          <button role="tab" data-t="trg" aria-selected="false">Pemicu</button>
+        </div>
+        <div class="panel" id="panel"></div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg" aria-labelledby="dlgT"><div class="dhead"><h3 id="dlgT"></h3><button type="button" id="dlgX" aria-label="Tutup">&#10005;</button></div><div id="dlgB"></div></dialog>
+<script>
+const DATA={"x": [708, 828, 933], "old": {"rev": [359829.6, 421460, 453440], "fleet": [236739, 236739, 236739], "tons": [18069.5357, 18069.5357, 18069.5357], "port": [11169.6, 11169.6, 11169.6], "hand": [72378.8, 84705.4, 94543.8], "teu": [611, 714, 799]}, "oldQ": {"rev": [359829.6, 421460, 453440], "fleet": [236739, 236739, 236739], "tons": [17242.1373, 17242.1373, 17242.1373], "port": [11169.6, 11169.6, 11169.6], "hand": [72378.8, 84705.4, 94543.8], "teu": [611, 714, 799]}, "A": {"new": {"rev": [401408.8, 463028.8, 496511.6], "fleet": [224292.5, 224292.5, 224292.5], "tons": [10565.9423, 10565.9423, 10565.9423], "port": [8582.6, 8582.6, 8582.6], "hand": [96140.2, 113471.8, 125307], "teu": [708, 821, 915]}, "trans": {"rev": [401408.8, 463028.8, 496511.6], "fleet": [224292.5, 224292.5, 224292.5], "tons": [11393.3407, 11393.3407, 11393.3407], "port": [8582.6, 8582.6, 8582.6], "hand": [96140.2, 113471.8, 125307], "teu": [708, 821, 915]}}, "B": {"new": {"rev": [401408.8, 470262, 505710.4], "fleet": [224292.5, 224292.5, 224292.5], "tons": [11363.7952, 11363.7952, 11363.7952], "port": [8866, 8866, 8866], "hand": [92760.2, 108654, 120255.2], "teu": [708, 828, 922]}}, "C": {"new": {"rev": [401408.8, 451297.6, 487271.2], "fleet": [224292.5, 224292.5, 224292.5], "tons": [12444.401, 12444.401, 12444.401], "port": [8819.2, 8819.2, 8819.2], "hand": [87643.4, 97575.4, 109174], "teu": [708, 799, 898]}}};
+
+//#MODEL-START
+const FUEL0=11.0, EF=3.114, DISC=0.03;
+const DELTA12=18069.5357-17242.1373;           // ton/tahun, R7 10,5 -> 12 knot (Excel)
+const DELTA13=(function(){                       // ton/tahun, R7 10,5 -> 13 knot (rumus Lampiran 2 kasus)
+  const nm=3970, portH=220, sea={10.5:4.24,13:7.39}, port=2.2;
+  const f=v=>sea[v]*nm/v/24+port*portH/24;
+  return 52*(f(13)-f(10.5));
+})();
+const ALTS={
+ A:{name:'LUMBA-LUMBA',tag:'Armada kecil dan menengah, kecepatan rendah, dua kapal L diparkir',color:'var(--ca)',
+    routes:[['R2','M',10.5,1,2,5.9,5.4+0.5],['R4','S',9.0,1,2,5.4],['R7','M',10.5,1,4,13.4],['R8','S',11.0,1,3,10.7]]},
+ B:{name:'GURITA',tag:'Satu tulang punggung panjang dengan lengan pengumpan',color:'var(--cb)',
+    routes:[['R1','M',12.0,1,4,13.9],['R2','M',10.5,1,2,5.9],['R3','S',9.0,2,3,5.9],['R4','S',9.0,1,2,5.4]]},
+ C:{name:'PARI',tag:'Dua sayap panjang, pindah kapal paling sedikit',color:'var(--cc)',
+    routes:[['R1','M',12.0,1,4,13.9],['R2','S',9.0,1,2,6.0],['R3','M',10.5,1,2,5.8],['R8','S',11.0,1,3,10.7]]}
+};
+ALTS.A.routes[0]=['R2','M',10.5,1,2,5.9];
+ALTS.D={name:'KUSTOM',tag:'Susunan rute rancangan sendiri, dihitung langsung dengan rumus Lampiran 2',color:'var(--cd)',routes:[]};
+const ALL=['A','B','C','D'];
+const BANNER={A:'var(--ba)',B:'var(--bb)',C:'var(--bc)',D:'var(--bd)'};
+const KPI0={cost:14.31,total:531.4,util:24.8,balik:11.2,ful:86.2,em:56264,int:0.711,viol:3};
+const TGT={cost:12.2,total:489,util:38,balik:18,ful:95,em:42200,int:0.50,viol:0};
+const UTIL0={A:[48.3,23.6],B:[44.6,21.5],C:[41.6,20.5]};
+const INT0={A:0.379,B:0.401,C:0.457};
+const BALIK_OPT=35.2/23.6;
+const PORTS=['TKU','TSM','BNR','PGD','LSJ','TRB','KRT','TMT','SRD'];
+const STD={TKU:[90,2],TSM:[90,2],BNR:[90,3],PGD:[95,1],LSJ:[90,1],TRB:[90,1],KRT:[90,1],TMT:[95,1],SRD:[95,1]};
+const PT={ // pemenuhan %, singgah per minggu (Tabel 5, skenario dasar)
+ A:{TKU:[98.4,2],TSM:[100,3],BNR:[100,4],PGD:[95.6,2],LSJ:[100,2],TRB:[100,4],KRT:[100,5],TMT:[100,3],SRD:[95.4,1]},
+ B:{TKU:[100,2],TSM:[100,6],BNR:[100,4],PGD:[100,4],LSJ:[100,2],TRB:[100,2],KRT:[100,3],TMT:[100,2],SRD:[100,1]},
+ C:{TKU:[97.0,3],TSM:[96.8,5],BNR:[98.2,5],PGD:[95.6,2],LSJ:[96.8,1],TRB:[90.3,2],KRT:[96.1,4],TMT:[95.3,3],SRD:[95.4,1]}
+};
+const HUB={A:{TSM:110,BNR:56,KRT:60},B:{TSM:108,BNR:83,KRT:0},C:{TSM:102,BNR:25,KRT:0}};
+const HUBLIM={TSM:110,BNR:140,KRT:70};
+const MOVED={A:226,B:191,C:127};
+
+function interp(arr,x){
+  const X=DATA.x;
+  if(x<=X[0])return arr[0]; if(x>=X[2])return arr[2];
+  const i=x<=X[1]?0:1, t=(x-X[i])/(X[i+1]-X[i]);
+  return arr[i]+(arr[i+1]-arr[i])*t;
+}
+function comp(set,x){const o={};for(const k of ['rev','fleet','tons','port','hand','teu'])o[k]=interp(set[k],x);return o;}
+function costOf(c,p){return c.fleet+c.tons*p+c.port+c.hand;}
+function isExact(x){return DATA.x.includes(x);}
+function feasible(alt,lim){if(alt==='D')return true;return alt==='A'?lim>=11.86:lim>=13.22;}
+function a7(lim){ // kecepatan dan waktu tempuh R7 pada alternatif A menurut batas waktu
+  if(lim>=14.5)return {kn:10.5,t:13.4,extra:0};
+  if(lim>=13)return {kn:12,t:12.4,extra:DELTA12};
+  return {kn:13,t:11.9,extra:DELTA13};
+}
+function routesOf(alt,lim){
+  if(alt==='D')return routesOfCustom(st.custom);
+  const r=ALTS[alt].routes.map(x=>x.slice());
+  if(alt==='A'){const s=a7(lim);const i=r.findIndex(q=>q[0]==='R7');r[i][2]=s.kn;r[i][5]=s.t;}
+  return r;
+}
+function evalAlt(alt,st){
+  if(alt==='D')return evalCustom(st);
+  const x=st.demand,p=st.fuel;
+  if(!feasible(alt,st.limit))return {alt,ok:false};
+  const nw=comp(DATA[alt].new,x);
+  if(alt==='A')nw.tons+=a7(st.limit).extra;
+  const old=comp(DATA.old,x), oldQ=comp(DATA.oldQ,x);
+  const base=comp(DATA[alt].new,x);
+  const trans=Object.assign({},nw);
+  if(alt==='A')trans.tons=base.tons+Math.max(a7(st.limit).extra,DELTA12);
+  const cost=costOf(nw,p), costOld=costOf(old,p);
+  const teu=nw.teu, base0=DATA[alt].new.teu[1];
+  const emis=nw.tons*EF;
+  const km=DATA[alt].new.tons[1]*EF*1000/(INT0[alt]*base0*52);
+  const u=UTIL0[alt];
+  let ut=u[0]*teu/base0, ub=u[1]*teu/base0;
+  if(x>DATA.x[1]){const t=(x-DATA.x[1])/(DATA.x[2]-DATA.x[1]);ub=u[1]*teu/base0*(1+(BALIK_OPT-teu/DATA[alt].new.teu[2]*1)*0); ub=u[1]*(1+(BALIK_OPT-1)*t)*(teu/base0)/(1+(teu/base0-1)*t);}
+  const k={
+    cost:cost/(teu*52), total:cost/1000, util:ut, balik:ub, ful:100*teu/x,
+    em:emis, int:emis*1000/(teu*52*km), viol:0
+  };
+  const pass={cost:k.cost<=TGT.cost,total:k.total<=TGT.total,util:k.util>=TGT.util,balik:k.balik>=TGT.balik,
+    ful:k.ful>=TGT.ful,em:k.em<=TGT.em,int:k.int<=TGT.int,viol:k.viol===0};
+  const n=Object.values(pass).filter(Boolean).length;
+  const res={alt,ok:true,km,tkm:teu*52*km,nw,old,oldQ,trans,cost,costOld,k,pass,n,
+    parts:{fleet:nw.fleet,fuel:nw.tons*p,port:nw.port,hand:nw.hand},
+    partsOld:{fleet:old.fleet,fuel:old.tons*p,port:old.port,hand:old.hand},
+    rev:nw.rev,contrib:nw.rev-cost};
+  res.fin=finance(alt,st,res);
+  return res;
+}
+function finance(alt,st,r){
+  const p=st.fuel,m=st.mult,tm=st.tm;
+  const costNew=costOf(r.nw,p),costTrans=costOf(r.trans,p),costQ=costOf(r.oldQ,p),costOld=costOf(r.old,p);
+  const revNew=r.nw.rev,revOld=r.old.rev;
+  const sisa=36*9.4105*p+36/26*138.75+18*85*0.65;
+  const hub=alt==='A'?1500:1000;
+  const q1=(4500+1000+1600+hub+2500+300+800+1200)*m*1.1;
+  const qT=Math.ceil(tm/3);
+  const cf=[],cum=[],costPlan=[],prog=[];let c=0,npv=0,pay=null,c27=0,p27=0,p28=0;
+  for(let q=1;q<=8;q++){
+    const nOld=Math.max(0,Math.min(3,tm-1-3*(q-1))), nT=(tm>=3*q-2&&tm<=3*q)?1:0, nNew=3-nOld-nT;
+    const rev=(revOld*nOld+revNew*(nT+nNew))/12;
+    const cost=(costQ*nOld+costTrans*nT+costNew*nNew)/12;
+    const imp=(rev-cost)-(revOld-costOld)/4;
+    let pg=(q===1?q1+250:(q===2?800*m*1.1+600:600));
+    if(q===1&&false){}
+    if(q===qT)pg+=(4009.6+6300)*m*1.1+sisa;
+    const f=imp-pg; c+=f; cf.push(f); cum.push(c); costPlan.push(cost); prog.push(pg);
+    npv+=f/Math.pow(1+DISC,q);
+    if(pay===null&&c>=0)pay=q;
+    if(q<=4){c27+=cost;p27+=pg;}else p28+=pg;
+  }
+  return {cf,cum,npv,pay,cost2027:c27+sisa,sisa,p27,p28,programTotal:p27+p28};
+}
+/* ---- Rancang rute sendiri: penghitungan langsung memakai rumus Lampiran 2 kasus ---- */
+const PN=['TKU','TSM','BNR','PGD','LSJ','TRB','KRT','TMT','SRD'];
+const DM=[[0,435,875,965,1275,1195,1520,1785,2365],[435,0,470,530,840,785,1090,1355,1940],[875,470,0,245,475,320,665,915,1500],[965,530,245,0,310,350,570,845,1415],[1275,840,475,310,0,305,280,560,1115],[1195,785,320,350,305,0,375,600,1185],[1520,1090,665,570,280,375,0,280,850],[1785,1355,915,845,560,600,280,0,585],[2365,1940,1500,1415,1115,1185,850,585,0]];
+const DEM=[[0,0,110,17,49,32,41,35,44],[0,0,80,13,36,23,29,25,31],[41,29,0,5,12,14,10,8,10],[5,3,2,0,0,0,0,0,0],[14,10,4,0,0,0,0,0,0],[16,12,6,0,0,0,0,0,0],[10,8,4,0,0,0,0,0,0],[8,6,3,0,0,0,0,0,0],[12,8,3,0,0,0,0,0,0]];
+const TAR=[[0,0,10.0,10.8,13.6,12.9,15.8,18.2,23.5],[0,0,6.3,6.8,9.6,9.1,11.9,14.3,19.6],[6.0,3.8,0,4.2,6.3,4.9,8.0,10.3,15.6],[6.5,4.1,2.5,0,0,0,0,0,0],[8.2,5.8,3.8,0,0,0,0,0,0],[7.7,5.5,2.9,0,0,0,0,0,0],[9.5,7.1,4.8,0,0,0,0,0,0],[10.9,8.6,6.2,0,0,0,0,0,0],[14.1,11.8,9.4,0,0,0,0,0,0]];
+const HR=[0.85,0.85,0.95,1.25,1.20,1.20,1.15,1.25,1.30];
+const CF=[1,1,1,0.8,0.8,0.8,0.85,0.85,0.85];
+const SH={S:{cap:100,v:[9,10,11],sea:[2.28,3.00,3.84],berth:1.2,fixed:32,rent:42,own:3,maxRent:2,call:5},
+          M:{cap:250,v:[10.5,12,13],sea:[4.24,6.00,7.39],berth:2.2,fixed:55,rent:70,own:3,maxRent:3,call:9},
+          L:{cap:500,v:[11,12.5,14],sea:[7.53,10.5,14.10],berth:3.5,fixed:85,rent:105,own:2,maxRent:3,call:15}};
+const HT={S:[14,14,16,16,18,18,18,22,22],M:[18,18,20,18,22,22,22,26,26],L:[22,22,26,22,28,null,28,34,34]};
+const RT={R1:{n:'Utama Timur',s:[0,1,2,6,7,8]},R2:{n:'Utama Barat–Tengah',s:[0,1,2]},R3:{n:'Pengumpan Nusa Tenggara',s:[1,3,4]},
+ R4:{n:'Pengumpan Sulawesi–Maluku',s:[2,5,6]},R5:{n:'Pengumpan Papua dari BNR',s:[2,7,8]},R6:{n:'Langsung Papua dari TSM',s:[1,7,8]},
+ R7:{n:'Rute Pulau Kecil',s:[1,3,4,6,7,8]},R8:{n:'Utama Utara',s:[0,2,5,6,7]}};
+const HUBI={1:110,2:140,6:70};
+const MINCALL=[2,2,3,1,1,1,1,1,1], MINFUL=[90,90,90,90,90,90,90,95,95];
+MINFUL[3]=95;
+function routeStat(id,c){
+  const s=RT[id].s, sh=SH[c.t];
+  if(c.t==='L'&&s.includes(5))return null;
+  const vi=Math.min(2,Math.max(0,c.vi)), v=sh.v[vi], f=c.f;
+  let L=0;for(let i=0;i<s.length-1;i++)L+=DM[s[i]][s[i+1]];
+  let hO=0,hR=0,cc=0;
+  s.forEach((p,i)=>{const h=HT[c.t][p],n=(i===0||i===s.length-1)?1:2;hR+=n*h;hO+=h;cc+=n*sh.call*CF[p];});
+  const T=(2*L/v+hR)/24;
+  return {id,t:c.t,vi,kn:v,f,L,T,N:Math.ceil(T*f/7-1e-9),tr:(L/v+hO)/24,
+    fuelYr:f*52*((2*L/v/24)*sh.sea[vi]+(hR/24)*sh.berth),callYr:cc*f*52,seq:s,cap:sh.cap};
+}
+function routesOfCustom(cu){
+  const o=[];for(const id in RT){const c=cu[id];if(c&&c.on){const r=routeStat(id,c);if(r)o.push([id,r.t,r.kn,r.f,r.N,r.tr]);}}
+  return o;
+}
+function cfgFromRoutes(rs){
+  const cu={};for(const id in RT)cu[id]={on:false,t:'M',vi:0,f:1};
+  rs.forEach(x=>{const t=x[1],vs=SH[t].v;let vi=0,b=1e9;vs.forEach((v,i)=>{if(Math.abs(v-x[2])<b){b=Math.abs(v-x[2]);vi=i;}});cu[x[0]]={on:true,t,vi,f:x[3]};});
+  return cu;
+}
+const FLOWCACHE={};
+function evalCustom(st){
+  const act=[];for(const id in RT){const c=st.custom[id];if(c&&c.on){const r=routeStat(id,c);if(r)act.push(r);}}
+  if(!act.length)return {alt:'D',ok:false,empty:true};
+  const x=st.demand,sc=x/828,p=st.fuel;
+  const segs=(r,io,id)=>{const o=[];if(io<id){for(let i=io;i<id;i++)o.push([r.id+'|0|'+i,DM[r.seq[i]][r.seq[i+1]]]);}else{for(let i=id;i<io;i++)o.push([r.id+'|1|'+i,DM[r.seq[i]][r.seq[i+1]]]);}return o;};
+  const dist=sg=>sg.reduce((a,b)=>a+b[1],0);
+  const ods=[];for(let o=0;o<9;o++)for(let d=0;d<9;d++)if(DEM[o][d]>0)ods.push({o,d,dem:DEM[o][d]*sc,direct:[],trans:[]});
+  for(const od of ods){
+    for(const r of act){const io=r.seq.indexOf(od.o),id=r.seq.indexOf(od.d);if(io>=0&&id>=0){const sg=segs(r,io,id);od.direct.push({legs:[[r,sg]],h:null,dist:dist(sg)});}}
+    for(const h of [1,2,6]){if(h===od.o||h===od.d)continue;
+      for(const r1 of act){const a=r1.seq.indexOf(od.o),b=r1.seq.indexOf(h);if(a<0||b<0)continue;
+        for(const r2 of act){if(r2===r1)continue;const c=r2.seq.indexOf(h),e=r2.seq.indexOf(od.d);if(c<0||e<0)continue;
+          const s1=segs(r1,a,b),s2=segs(r2,c,e);od.trans.push({legs:[[r1,s1],[r2,s2]],h,dist:dist(s1)+dist(s2)});}}}
+    od.direct.sort((a,b)=>a.dist-b.dist);od.trans.sort((a,b)=>a.dist-b.dist);
+    od.tp=(od.o>=3&&od.o!==4&&od.o!==5&&od.o!==6)||(od.d===3||od.d===7||od.d===8)?1:0;
+  }
+  const tpSet=[3,7,8];
+  function assign(seed){
+    let s=seed;const rnd=()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+    const load={},hubLeft=Object.assign({},HUBI),flows=[];
+    const take=(od,c,rem)=>{let cap=rem;
+      for(const [r,sg] of c.legs)for(const [k] of sg)cap=Math.min(cap,0.95*r.cap*r.f-(load[k]||0));
+      if(c.h!==null)cap=Math.min(cap,hubLeft[c.h]);
+      if(cap<=1e-9)return 0;
+      for(const [r,sg] of c.legs)for(const [k] of sg)load[k]=(load[k]||0)+cap;
+      if(c.h!==null)hubLeft[c.h]-=cap;
+      flows.push({o:od.o,d:od.d,teu:cap,h:c.h});return cap;};
+    const rem=ods.map(od=>od.dem);
+    const ord=ods.map((od,i)=>i);
+    const key=i=>{const od=ods[i];return (seed===0?-od.dem:-od.dem*(0.4+1.6*rnd()))-(od.tp?1e3*(seed===0?0:rnd()>0.3?1:0):0);};
+    const ks=ord.map(i=>[i,key(i)]);ks.sort((a,b)=>a[1]-b[1]);
+    for(const [i] of ks)for(const c of ods[i].direct){if(rem[i]<1e-9)break;rem[i]-=take(ods[i],c,rem[i]);}
+    const ks2=ord.map(i=>[i,(seed===0?0:rnd()*2)-(ods[i].tp?1.5:0)-ods[i].trans.length*0.0+ (seed===0?ods[i].trans.length*0.01-ods[i].dem*1e-3:0)]);
+    ks2.sort((a,b)=>a[1]-b[1]);
+    for(const [i] of ks2){const cs=ods[i].trans.slice();
+      if(seed!==0)cs.forEach(c=>c.k=c.dist*(0.7+0.6*rnd()));else cs.forEach(c=>c.k=c.dist);
+      cs.sort((a,b)=>a.k-b.k);
+      for(const c of cs){if(rem[i]<1e-9)break;rem[i]-=take(ods[i],c,rem[i]);}}
+    let rv=0,hd=0,teuT=0;const inC=Array(9).fill(0),outC=Array(9).fill(0);
+    flows.forEach(fl=>{teuT+=fl.teu;rv+=fl.teu*TAR[fl.o][fl.d]*52;hd+=fl.teu*(HR[fl.o]+HR[fl.d])*52+(fl.h!==null?fl.teu*(2*HR[fl.h]+0.5)*52:0);outC[fl.o]+=fl.teu;inC[fl.d]+=fl.teu;});
+    const inD=Array(9).fill(0),outD=Array(9).fill(0);ods.forEach(od=>{outD[od.o]+=od.dem;inD[od.d]+=od.dem;});
+    let sh=0;for(let q=0;q<9;q++){const dd=inD[q]+outD[q];if(dd>0){const f=100*(inC[q]+outC[q])/dd;sh+=Math.max(0,MINFUL[q]-f);}}
+    return {flows,load,score:rv-hd-sh*2000};
+  }
+  const ck=act.map(r=>r.id+r.t+r.vi+r.f).join(',')+'@'+x.toFixed(2);
+  let best=FLOWCACHE[ck];
+  if(!best){best=assign(0);for(let t=1;t<=60;t++){const r=assign(t*7919);if(r.score>best.score)best=r;}
+    if(Object.keys(FLOWCACHE).length>400)for(const k in FLOWCACHE)delete FLOWCACHE[k];FLOWCACHE[ck]=best;}
+  const flows=best.flows,load=best.load;
+  let teu=0,rev=0,hand=0;const inC=Array(9).fill(0),outC=Array(9).fill(0),inD=Array(9).fill(0),outD=Array(9).fill(0);
+  const hubUse={1:0,2:0,6:0};let moved=0,tkm=0;
+  ods.forEach(od=>{outD[od.o]+=od.dem;inD[od.d]+=od.dem;});
+  flows.forEach(fl=>{teu+=fl.teu;rev+=fl.teu*TAR[fl.o][fl.d]*52;
+    hand+=fl.teu*(HR[fl.o]+HR[fl.d])*52;
+    if(fl.h!==null){hand+=fl.teu*(2*HR[fl.h]+0.5)*52;hubUse[fl.h]+=fl.teu;moved+=fl.teu;}
+    outC[fl.o]+=fl.teu;inC[fl.d]+=fl.teu;tkm+=fl.teu*DM[fl.o][fl.d]*1.852*52;});
+  let num=[0,0],den=[0,0];
+  act.forEach(r=>{for(let i=0;i<r.seq.length-1;i++){const d=DM[r.seq[i]][r.seq[i+1]];
+    for(let q=0;q<2;q++){num[q]+=(load[r.id+'|'+q+'|'+i]||0)*d;den[q]+=r.cap*r.f*d;}}});
+  const need={S:0,M:0,L:0};act.forEach(r=>need[r.t]+=r.N);
+  let fleet=0,excess=0,rented=0;
+  for(const t of ['S','M','L']){const sh=SH[t],n=need[t],used=Math.min(n,sh.own),rent=Math.max(0,n-sh.own),ex=Math.max(0,rent-sh.maxRent);
+    fleet+=365*(used*sh.fixed+rent*sh.rent+(sh.own-used)*0.35*sh.fixed);excess+=ex;rented+=Math.min(rent,sh.maxRent);}
+  const tons=act.reduce((a,r)=>a+r.fuelYr,0),port=act.reduce((a,r)=>a+r.callYr,0);
+  const calls=Array(9).fill(0);act.forEach(r=>r.seq.forEach((q,i)=>calls[q]+=((i===0||i===r.seq.length-1)?1:2)*r.f));
+  const viol=[];
+  act.forEach(r=>{if(r.tr>st.limit+1e-9)viol.push(r.id+' melewati batas waktu tempuh ('+nf(r.tr,1)+' hari)');});
+  PN.forEach((q,i)=>{if(calls[i]<MINCALL[i])viol.push(q+' disinggahi '+calls[i]+'× per minggu, minimum '+MINCALL[i]);});
+  if(excess>0)viol.push('Kapal yang dibutuhkan melebihi armada milik dan sewa maksimum ('+excess+' kapal)');
+  const nw={rev,fleet,tons,port,hand,teu};
+  const old=comp(DATA.old,x),oldQ=comp(DATA.oldQ,x),trans=Object.assign({},nw);
+  const cost=costOf(nw,p),costOld=costOf(old,p);
+  const emis=tons*EF;
+  const k={cost:cost/(teu*52),total:cost/1000,util:100*(num[0]+num[1])/(den[0]+den[1]||1),balik:100*num[1]/(den[1]||1),
+    ful:100*teu/x,em:emis,int:tkm>0?emis*1000/tkm:0,viol:viol.length};
+  const pass={cost:k.cost<=TGT.cost,total:k.total<=TGT.total,util:k.util>=TGT.util,balik:k.balik>=TGT.balik,
+    ful:k.ful>=TGT.ful,em:k.em<=TGT.em,int:k.int<=TGT.int,viol:k.viol===0};
+  const portFul=PN.map((q,i)=>{const dd=inD[i]+outD[i];return dd>0?100*(inC[i]+outC[i])/dd:100;});
+  const res={alt:'D',ok:true,custom:true,tkm,nw,old,oldQ,trans,cost,costOld,k,pass,n:Object.values(pass).filter(Boolean).length,
+    parts:{fleet:nw.fleet,fuel:tons*p,port:nw.port,hand:nw.hand},partsOld:{fleet:old.fleet,fuel:old.tons*p,port:old.port,hand:old.hand},
+    rev,contrib:rev-cost,viol,act,rented,moved,hub:{TSM:hubUse[1],BNR:hubUse[2],KRT:hubUse[6]},
+    pt:Object.fromEntries(PN.map((q,i)=>[q,[portFul[i],calls[i]]]))};
+  res.fin=finance('D',st,res);
+  return res;
+}
+
+//#MODEL-END
+
+/* ===================== UI ===================== */
+const DEF={alt:'A',demand:828,fuel:11.0,limit:14.5,tm:5,mult:1.0,role:'Direksi',tab:'keu'};
+const PRE={base:{demand:828,fuel:11.0,tm:5,mult:1.0,limit:14.5},cons:{demand:708,fuel:13.2,tm:8,mult:1.5,limit:14.5},opt:{demand:933,fuel:11.0,tm:5,mult:0.9,limit:14.5}};
+const st=Object.assign({},DEF);
+st.custom=cfgFromRoutes(routesOf('A',14.5));
+const $=id=>document.getElementById(id);
+const nf=(v,d=1)=>v.toLocaleString('id-ID',{minimumFractionDigits:d,maximumFractionDigits:d});
+const MON=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const MONF=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+const ROLES=['Direksi','Operasi','Keuangan','Komersial','Manajer Hub'];
+const ROLEQ={
+ 'Direksi':'Keputusan akhir: jaringan mana yang dijalankan dan kapan beralih.',
+ 'Operasi':'Menginginkan kapal besar dan cepat agar jadwal terjamin. Pantau cadangan waktu tempuh dan kapal tambahan.',
+ 'Keuangan':'Menginginkan kapal kecil dan lambat agar hemat BBM dan biaya tetap. Pantau biaya, BBM, dan NPV.',
+ 'Komersial':'Pelanggan di timur lebih peduli jadwal daripada tarif dan tidak mau menunggu sampai dua minggu. Pantau pemenuhan 3TP dan frekuensi singgah.',
+ 'Manajer Hub':'Jika terlalu banyak muatan dipindah kapal, lahan penumpukan (yard) penuh. Pantau lahan TSM, BNR, dan KRT.'
+};
+
+function tint(ok,warn){return ok?'ok':(warn?'warn':'bad');}
+
+function buildStatic(){
+  $('altSeg').innerHTML=ALL.map(a=>`<button data-alt="${a}" aria-pressed="false" style="--ab:${BANNER[a]}"><span class="dot" style="background:${ALTS[a].color}"></span>${a} &middot; ${ALTS[a].name}</button>`).join('');
+  buildBuilder();
+  $('roleSeg').innerHTML=ROLES.map(r=>`<button data-role="${r}" aria-pressed="false">${r}</button>`).join('');
+  $('limits').innerHTML=[14.5,13,12,11].map(l=>`<button data-lim="${l}" aria-pressed="false">${String(l).replace('.',',')}</button>`).join('');
+  $('altSeg').onclick=e=>{const b=e.target.closest('button');if(b){st.alt=b.dataset.alt;render();}};
+  $('roleSeg').onclick=e=>{const b=e.target.closest('button');if(b){st.role=b.dataset.role;render();}};
+  $('limits').onclick=e=>{const b=e.target.closest('button');if(b){st.limit=parseFloat(b.dataset.lim);render();}};
+  $('dlgX').onclick=()=>$('dlg').close();
+  $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close();});
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-d]');if(b&&DET[+b.dataset.d])openDetail(DET[+b.dataset.d]);});
+  $('playBtn').onclick=()=>setPlay(!PLAY);
+  $('legend').onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList.contains('lg')){e.preventDefault();e.target.click();}};
+  $('spd').onchange=e=>{SPEED=parseFloat(e.target.value);};
+  $('legend').onclick=e=>{const c=e.target.closest('.lg');if(c){FOCUS=FOCUS===c.dataset.r?null:c.dataset.r;render();}};
+  $('presets').onclick=e=>{const b=e.target.closest('button');if(b){Object.assign(st,PRE[b.dataset.p]);render();}};
+  $('reset').onclick=()=>{Object.assign(st,PRE.base);render();};
+  for(const id of ['demand','fuel','tm','mult']){$(id).oninput=e=>{st[id]=parseFloat(e.target.value);render();};}
+  $('tabs').onclick=e=>{const b=e.target.closest('button');if(b){st.tab=b.dataset.t;render();}};
+}
+
+/* ---------- perancang rute ---------- */
+const RCOL={R1:'#ef4444',R2:'#2b7de0',R3:'#00b894',R4:'#f5a800',R5:'#8b5cf6',R6:'#0ea5e9',R7:'#e84c8a',R8:'#2e9e3e'};
+function buildBuilder(){
+  $('brows').innerHTML=Object.keys(RT).map(id=>{
+    const s=RT[id].s,nmz=RT[id].n,types=s.includes(5)?['S','M']:['S','M','L'];
+    return `<div class="brow" id="row-${id}" style="border-left-color:${RCOL[id]}">
+      <input type="checkbox" id="bon-${id}" aria-label="Aktifkan ${id}">
+      <div class="nm"><b>${id} · ${nmz}</b><span>${PN[s[0]]} &rarr; ${PN[s[s.length-1]]}, ${s.map(i=>PN[i]).join('–')}</span></div>
+      <select id="bt-${id}" aria-label="Tipe kapal ${id}">${types.map(x=>`<option value="${x}">${x}</option>`).join('')}</select>
+      <select id="bv-${id}" aria-label="Kecepatan ${id}"></select>
+      <select id="bf-${id}" aria-label="Frekuensi ${id}"><option value="1">1×</option><option value="2">2×</option></select>
+      <div class="sts" id="bs-${id}"></div></div>`;}).join('');
+  $('brows').onchange=e=>{const el=e.target,[kind,id]=el.id.split('-');if(!RT[id])return;
+    forkCustom();const c=st.custom[id];
+    if(kind==='bon')c.on=el.checked;else if(kind==='bt')c.t=el.value;else if(kind==='bv')c.vi=+el.value;else if(kind==='bf')c.f=+el.value;
+    render();};
+  $('bpre').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    st.custom=b.dataset.from==='none'?cfgFromRoutes([]):cfgFromRoutes(routesOf(b.dataset.from,st.limit));st.alt='D';render();};
+}
+function forkCustom(){if(st.alt!=='D'){st.custom=cfgFromRoutes(routesOf(st.alt,st.limit));st.alt='D';}}
+function updateBuilder(r){
+  const cfg=st.alt==='D'?st.custom:cfgFromRoutes(routesOf(st.alt,st.limit));
+  for(const id in RT){
+    const c=cfg[id],row=$('row-'+id);
+    row.classList.toggle('off',!c.on);
+    $('bon-'+id).checked=c.on;
+    const tsel=$('bt-'+id);tsel.value=[...tsel.options].some(o=>o.value===c.t)?c.t:'M';
+    const ct=tsel.value,vs=$('bv-'+id);
+    if(vs.dataset.t!==ct){vs.innerHTML=SH[ct].v.map((v,i)=>`<option value="${i}">${nf(v,1)} kn</option>`).join('');vs.dataset.t=ct;}
+    vs.value=c.vi;$('bf-'+id).value=c.f;
+    ['bt-','bv-','bf-'].forEach(p=>$(p+id).disabled=!c.on);
+    const rs=routeStat(id,{on:c.on,t:ct,vi:c.vi,f:c.f});
+    $('bs-'+id).innerHTML=c.on&&rs?`<b>${rs.N} kapal</b> · waktu tempuh <span class="${rs.tr>st.limit+1e-9?'bad':''}">${nf(rs.tr,1)} hari</span> · ${Math.round(rs.L).toLocaleString('id-ID')} nm`:'nonaktif';
+  }
+  const vl=$('vlist');
+  if(st.alt==='D'&&r.ok&&r.viol.length){vl.hidden=false;vl.innerHTML=r.viol.map(v=>'<li>&#9888; '+v+'</li>').join('');}else vl.hidden=true;
+}
+
+/* ---------- peta ---------- */
+const XY={TKU:[100,380],TSM:[372,380],BNR:[667,380],TRB:[836,198],KRT:[1028,380],TMT:[1266,380],SRD:[1526,380],PGD:[542,575],LSJ:[836,575]};
+const ROUTE={
+ R1:{c:'#ef4444',seq:['TKU','TSM','BNR','KRT','TMT','SRD'],lbl:[1266,322]},
+ R2:{c:'#2b7de0',seq:['TKU','TSM','BNR'],lbl:[237,320]},
+ R3:{c:'#00b894',seq:['TSM','PGD','LSJ'],lbl:[690,615]},
+ R4:{c:'#f5a800',seq:['BNR','TRB','KRT'],lbl:[955,271]},
+ R7:{c:'#e84c8a',seq:['TSM','PGD','LSJ','KRT','TMT','SRD'],lbl:[505,440]},
+ R8:{c:'#2e9e3e',seq:['TKU','BNR','TRB','KRT','TMT'],lbl:[383,262]},
+ R5:{c:'#8b5cf6',seq:['BNR','TMT','SRD'],lbl:[800,466]},
+ R6:{c:'#0ea5e9',seq:['TSM','TMT','SRD'],lbl:[780,63]}
+};
+const ORDER=['R2','R1','R3','R7','R4','R8','R5','R6'];
+const ARC={'TKU-BNR':[383,255],'BNR-TMT':[966,630],'TSM-TMT':[819,-260]};
+let PLAY=false,SPEED=1,PHASE=0,LASTT=null,RAF=null,FOCUS=null,MARKERS=[];
+function drawMap(alt,routes){
+  const act=routes.map(r=>r[0]);
+  if(FOCUS&&!act.includes(FOCUS))FOCUS=null;
+  const segs={};
+  for(const id of ORDER){if(!act.includes(id))continue;
+    const s=ROUTE[id].seq;
+    for(let i=0;i<s.length-1;i++){
+      let a=s[i],b=s[i+1];
+      if(XY[a][0]>XY[b][0]||(XY[a][0]===XY[b][0]&&XY[a][1]>XY[b][1]))[a,b]=[b,a];
+      const key=a+'-'+b;(segs[key]=segs[key]||{a,b,ids:[]}).ids.push(id);
+    }}
+  const geom=(a,b,id)=>{const ids=segs[a+'-'+b].ids,i=ids.indexOf(id);
+    const [x1,y1]=XY[a],[x2,y2]=XY[b];const dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),px=-dy/L,py=dx/L,o=(i-(ids.length-1)/2)*13;
+    const g={ax:x1+px*o,ay:y1+py*o,bx:x2+px*o,by:y2+py*o,c:null};
+    if(ARC[a+'-'+b]){const [cx,cy]=ARC[a+'-'+b];g.c=[cx+px*o,cy+py*o];}
+    return g;};
+  const dim=id=>FOCUS&&FOCUS!==id?0.16:1;
+  let g='';
+  for(const k in segs){
+    const {a,b,ids}=segs[k];
+    ids.forEach(id=>{const q=geom(a,b,id);
+      if(q.c)g+=`<path d="M${q.ax},${q.ay} Q${q.c[0]},${q.c[1]} ${q.bx},${q.by}" fill="none" stroke="${ROUTE[id].c}" stroke-width="9" stroke-linecap="round" opacity="${dim(id)}"/>`;
+      else g+=`<line x1="${q.ax}" y1="${q.ay}" x2="${q.bx}" y2="${q.by}" stroke="${ROUTE[id].c}" stroke-width="9" stroke-linecap="round" opacity="${dim(id)}"/>`;
+    });
+  }
+  MARKERS=[];
+  let ships='';
+  if(PLAY){
+    routes.forEach(rt=>{const id=rt[0],s=ROUTE[id].seq;let d='';
+      for(let i=0;i<s.length-1;i++){const q=geom(s[i],s[i+1],id);
+        d+=(i===0?`M${q.ax},${q.ay}`:` L${q.ax},${q.ay}`)+(q.c?` Q${q.c[0]},${q.c[1]} ${q.bx},${q.by}`:` L${q.bx},${q.by}`);}
+      g+=`<path id="mp-${id}" d="${d}" fill="none" stroke="none"/>`;
+      const N=Math.max(1,Math.min(rt[4],4)),period=Math.max(6,rt[5]);
+      for(let k=0;k<N;k++){
+        ships+=`<g id="sh-${id}-${k}" opacity="${dim(id)}"><polygon points="-24,-18 28,0 -24,18 -11,0" fill="${ROUTE[id].c}" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></g>`;
+        MARKERS.push({id,k,N,period,leg:0});}
+    });
+  }
+  const data=PT[alt];
+  const tsm=HUB[alt];
+  for(const id of act){const [x,y]=ROUTE[id].lbl;g+=`<rect x="${x-22}" y="${y-18}" width="44" height="32" rx="7" fill="${ROUTE[id].c}"/><text x="${x}" y="${y+5}" text-anchor="middle" font-size="22" font-weight="800" fill="#fff" style="fill:#fff;font-size:22px">${id}</text>`;}
+  for(const p of PORTS){
+    const [x,y]=XY[p],hub=(p==='TKU'||p==='TSM'),sub=p==='BNR',tp=(p==='PGD'||p==='TMT'||p==='SRD');
+    const [ful,call]=data[p],bad=ful<STD[p][0]||call<STD[p][1];
+    if(tp)g+=`<circle cx="${x}" cy="${y}" r="43" fill="none" stroke="#c62828" stroke-width="4" stroke-dasharray="9 7"/>`;
+    g+=`<circle cx="${x}" cy="${y}" r="26" fill="${hub?'var(--hub)':sub?'var(--subhub)':'var(--node)'}" stroke="var(--hub)" stroke-width="5"/>`;
+    const up=(p==='TRB');
+    const ny=up?y-52:y+78, cy=up?y-82:y+118;
+    g+=`<text x="${x}" y="${ny}" text-anchor="middle" style="font-size:29px;font-weight:800;fill:var(--ink)">${p}</text>`;
+    g+=`<text x="${x}" y="${cy}" text-anchor="middle" style="font-size:20px;fill:${bad?'#c62828':'var(--muted)'};font-weight:${bad?800:500}">${call}&times;/mgg &middot; ${nf(ful,ful%1?1:0)}%</text>`;
+  }
+  const bd=(x,y,t,full)=>`<rect x="${x-62}" y="${y-20}" width="124" height="38" rx="9" fill="${full?'#ffe3e3':'#fff3d4'}" stroke="${full?'#c62828':'#c98a00'}" stroke-width="2.5"/><text x="${x}" y="${y+7}" text-anchor="middle" style="font-size:21px;font-weight:800;fill:#1b1f23">&#8644; ${t}</text>`;
+  const hb=HUB[alt];
+  g+=bd(300,525,`${Math.round(hb.TSM)}/110`,hb.TSM>=109.5);
+  g+=bd(667,545,`${Math.round(hb.BNR)}/140`,hb.BNR>=139.5);
+  if(hb.KRT>0.5)g+=bd(1028,545,`${Math.round(hb.KRT)}/70`,hb.KRT>=69.5);
+  $('map').innerHTML=g+ships;
+  if(PLAY)tick(null,true);
+}
+
+
+function tick(ts,once){
+  if(ts!=null){if(LASTT!=null)PHASE+=Math.min(0.1,(ts-LASTT)/1000)*SPEED;LASTT=ts;}
+  for(const m of MARKERS){
+    const p=document.getElementById('mp-'+m.id),el=document.getElementById('sh-'+m.id+'-'+m.k);if(!p||!el)continue;
+    const Lp=p.getTotalLength(),u=(((PHASE/m.period)+m.k/m.N)%1)*2,leg=u<1?0:1,s=leg===0?u:2-u;
+    const len=s*Lp,a=p.getPointAtLength(len),bp=p.getPointAtLength(Math.max(0,Math.min(Lp,len+(leg===0?3:-3))));
+    const ang=Math.atan2(bp.y-a.y,bp.x-a.x)*180/Math.PI;
+    el.setAttribute('transform',`translate(${a.x},${a.y}) rotate(${ang})`);
+    if(m.leg!==leg||once){m.leg=leg;const pg=el.firstChild;pg.setAttribute('fill',leg===0?ROUTE[m.id].c:'#fff');pg.setAttribute('stroke',leg===0?'#fff':ROUTE[m.id].c);}
+  }
+  if(PLAY&&!once)RAF=requestAnimationFrame(tick);
+}
+function setPlay(on){
+  PLAY=on;LASTT=null;if(RAF){cancelAnimationFrame(RAF);RAF=null;}
+  $('playBtn').setAttribute('aria-pressed',on);$('playIco').innerHTML=on?'&#10074;&#10074;':'&#9654;';$('playTxt').textContent=on?'Jeda':'Putar arah rute';
+  render();
+  if(on)RAF=requestAnimationFrame(tick);
+}
+
+/* ---------- KPI ---------- */
+const KDEF=[
+ ['cost','Biaya per TEU','Rp juta',v=>nf(v,2),KPI0.cost,'≤ 12,2'],
+ ['total','Total biaya operasi','Rp miliar',v=>nf(v,1),KPI0.total,'≤ 489'],
+ ['util','Utilisasi slot total','%',v=>nf(v,1),KPI0.util,'≥ 38','est'],
+ ['balik','Utilisasi arah balik','%',v=>nf(v,1),KPI0.balik,'≥ 18','est'],
+ ['ful','Pemenuhan permintaan','%',v=>nf(v,1),KPI0.ful,'≥ 95'],
+ ['em','Emisi CO₂','ton/tahun',v=>Math.round(v).toLocaleString('id-ID'),KPI0.em,'≤ 42.200'],
+ ['int','Intensitas emisi','kg/TEU-km',v=>nf(v,3),KPI0.int,'≤ 0,50','est'],
+ ['viol','Pelanggaran frekuensi/waktu','pelabuhan',v=>String(v),KPI0.viol,'0']
+];
+/* ---------- rincian KPI dan sudut pandang ---------- */
+let DET=[];
+function statsOf(alt){const cfg=alt==='D'?st.custom:cfgFromRoutes(routesOf(alt,st.limit));const o=[];for(const id in RT){const c=cfg[id];if(c&&c.on){const s=routeStat(id,c);if(s)o.push(s);}}return o;}
+function fleetOf(alt){const S=statsOf(alt),f={};for(const t of ['S','M','L']){const sh=SH[t],n=S.filter(x=>x.t===t).reduce((a,x)=>a+x.N,0),used=Math.min(n,sh.own);f[t]={need:n,own:sh.own,used,rent:Math.min(Math.max(0,n-sh.own),sh.maxRent),idle:sh.own-used,max:sh.maxRent};}
+  return {S,f,ships:S.reduce((a,x)=>a+x.N,0),rent:['S','M','L'].reduce((a,t)=>a+f[t].rent,0),idle:['S','M','L'].reduce((a,t)=>a+f[t].idle,0)};}
+const tb=(head,rows)=>`<div class="tscroll"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')}</tbody></table></div>`;
+const topBox=(val,unit,ok,meta,okTxt,badTxt)=>`<div class="dtop"><div><div class="dv">${val} <small>${unit||''}</small></div><span class="pill ${ok===null?'':ok?'ok':'bad'}" ${ok===null?'style="background:var(--line);color:var(--muted)"':''}>${ok===null?'Info':ok?(okTxt||'Lolos'):(badTxt||'Belum lolos')}</span></div><div class="dmeta">${meta}</div></div>`;
+const note=t=>`<p class="dnote">${t}</p>`;
+const dsc=(r)=>r.custom?'':'<p class="dnote">Angka per pelabuhan dan hub berasal dari hasil optimasi skenario dasar; nilai KPI lain mengikuti slider.</p>';
+const HOW={
+ cost:'Total biaya operasi setahun (armada + BBM + singgah + bongkar muat) dibagi TEU terangkut setahun (TEU per minggu × 52).',
+ total:'Jumlah empat komponen biaya setahun. KPI dinilai dari satu komposisi armada tetap selama 52 minggu (Q&A no. 17).',
+ util:'Σ(muatan ruas × jarak ruas) ÷ Σ(kapasitas kapal × frekuensi × jarak ruas), kedua arah digabung (Lampiran 2 no. 13).',
+ balik:'Rumus yang sama dengan utilisasi total, tetapi hanya ruas arah balik (timur ke barat).',
+ ful:'TEU terangkut dibagi permintaan. Setiap pelabuhan juga punya standar sendiri: 95% untuk 3TP dan 90% untuk pelabuhan lain.',
+ em:'Bahan bakar setahun × 3,114 ton CO₂ per ton bahan bakar (Lampiran 2 no. 5 dan 6; Q&A no. 16).',
+ int:'Emisi CO₂ (kg) ÷ Σ(TEU terangkut × jarak langsung asal–tujuan × 1,852 × 52) (Lampiran 2 no. 15).',
+ viol:'Jumlah pelabuhan yang singgahnya di bawah minimum, ditambah rute yang waktu tempuh satu arahnya melewati batas (Lampiran 2 no. 16 dan 4).'
+};
+function partsTable(r){
+  const rows=[['Armada','fleet'],['Bahan bakar','fuel'],['Singgah','port'],['Bongkar muat dan pindah kapal','hand']].map(([n,k])=>[n,nf(r.partsOld[k]/1000,1),nf(r.parts[k]/1000,1),(r.parts[k]-r.partsOld[k]>=0?'+':'')+nf((r.parts[k]-r.partsOld[k])/1000,1)]);
+  rows.push(['<b>Total</b>','<b>'+nf(r.costOld/1000,1)+'</b>','<b>'+nf(r.cost/1000,1)+'</b>','<b>'+(r.cost-r.costOld>=0?'+':'')+nf((r.cost-r.costOld)/1000,1)+'</b>']);
+  return tb(['Komponen (Rp miliar/tahun)','Jaringan lama','Alternatif '+st.alt,'Selisih'],rows);
+}
+function cmpTable(d){
+  const [key,lbl,unit,fm,base,tg]=d;
+  return tb(['Alternatif','Nilai','Status'],ALL.map(a=>R[a].ok?[`<span style="color:${ALTS[a].color};font-weight:800">${a}</span> · ${ALTS[a].name}${a===st.alt?' (dipilih)':''}`,fm(R[a].k[key]),`<span class="pill ${R[a].pass[key]?'ok':'bad'}">${R[a].pass[key]?'Lolos':'Belum lolos'}</span>`]:[`${a} · ${ALTS[a].name}`,'—','tidak layak']));
+}
+function kpiBody(key,r){
+  const S=statsOf(st.alt),a=st.alt;
+  if(key==='cost')return partsTable(r)+tb(['Pembagi','Nilai'],[['TEU terangkut per minggu',nf(r.nw.teu,0)],['TEU terangkut per tahun (× 52)',Math.round(r.nw.teu*52).toLocaleString('id-ID')],['Total biaya (Rp miliar)',nf(r.cost/1000,1)],['Biaya per TEU (Rp juta)','<b>'+nf(r.k.cost,2)+'</b>']]);
+  if(key==='total')return partsTable(r)+note(`Biaya 2027 termasuk masa transisi dan sisa R1 adalah <b>${nf(r.fin.cost2027/1000,1)} miliar</b> (batas 489). Itu analisis tambahan tim; KPI 2 dinilai dari komposisi akhir di atas.`);
+  if(key==='util'||key==='balik'){
+    const pergi=Math.max(0,2*r.k.util-r.k.balik);
+    return tb(['Arah','Awal','Sekarang','Target'],[['Total',nf(KPI0.util,1)+'%','<b>'+nf(r.k.util,1)+'%</b>','≥ 38%'],['Pergi (barat ke timur)','38,4%',nf(pergi,1)+'%','tanpa target'],['Balik (timur ke barat)',nf(KPI0.balik,1)+'%','<b>'+nf(r.k.balik,1)+'%</b>','≥ 18%']])
+     +tb(['Rute','Kapal','Kecepatan','Kali/mgg','Slot per minggu per arah'],S.map(x=>[x.id,x.t+' ('+x.cap+' TEU)',nf(x.kn,1)+' kn',x.f+'×',Math.round(x.cap*x.f)]))
+     +note(r.custom?'Dihitung langsung dari pembagian muatan di rute rancangan sendiri.':'Pada beban selain skenario dasar, nilai ini estimasi: diskalakan dari hasil optimasi skenario dasar. Muatan balik awal hanya sekitar 32% dari muatan pergi.');
+  }
+  if(key==='ful'){
+    const rows=PORTS.map(p=>{const [f,c]=PT[a][p],s=STD[p],bad=f<s[0];return [p+((p==='PGD'||p==='TMT'||p==='SRD')?' (3TP)':''),nf(f,1)+'%','≥ '+s[0]+'%',`<span class="pill ${bad?'bad':'ok'}">${bad?'Di bawah':'Memenuhi'}</span>`];});
+    return tb(['TEU terangkut / permintaan','Nilai'],[['TEU terangkut per minggu',nf(r.nw.teu,0)],['Permintaan per minggu',nf(st.demand,0)],['Belum terangkut',nf(Math.max(0,st.demand-r.nw.teu),0)]])+'<h4>Per pelabuhan</h4>'+tb(['Pelabuhan','Pemenuhan','Standar','Status'],rows)+dsc(r);
+  }
+  if(key==='em'){
+    const fl=fleetOf(a);
+    return tb(['Rute','Kapal','Kecepatan','Kali/mgg','BBM (ton/tahun)','CO₂ (ton)'],fl.S.map(x=>[x.id,x.t,nf(x.kn,1)+' kn',x.f+'×',Math.round(x.fuelYr).toLocaleString('id-ID'),Math.round(x.fuelYr*EF).toLocaleString('id-ID')]).concat([['<b>Total</b>','','','','<b>'+Math.round(r.nw.tons).toLocaleString('id-ID')+'</b>','<b>'+Math.round(r.k.em).toLocaleString('id-ID')+'</b>']]))
+     +note(`Awal: 18.068 ton BBM dan 56.264 ton CO₂. Sekarang turun ${nf(100*(1-r.k.em/KPI0.em),0)}% (target turun minimal 25%).`);
+  }
+  if(key==='int')return tb(['Besaran','Nilai'],[['Emisi CO₂ setahun (kg)',Math.round(r.k.em*1000).toLocaleString('id-ID')],['TEU-km setahun',Math.round(r.tkm).toLocaleString('id-ID')],['Jarak rata-rata per TEU (km)',nf(r.tkm/(r.nw.teu*52),0)],['Intensitas (kg CO₂/TEU-km)','<b>'+nf(r.k.int,3)+'</b>'],['Awal',nf(KPI0.int,3)]])+(r.custom?'':note('Estimasi: TEU-km diturunkan dari hasil optimasi skenario dasar.'));
+  if(key==='viol'){
+    if(r.custom)return (r.viol.length?'<ul class="vlist">'+r.viol.map(v=>'<li>&#9888; '+v+'</li>').join('')+'</ul>':note('Tidak ada pelanggaran.'))+tb(['Rute','Waktu tempuh satu arah','Batas'],S.map(x=>[x.id,nf(x.tr,1)+' hari',nf(st.limit,1)+' hari']));
+    return tb(['Pelabuhan','Singgah/minggu','Minimum','Status'],PORTS.map(p=>{const c=PT[a][p][1],m=STD[p][1];return [p,c,m,`<span class="pill ${c>=m?'ok':'bad'}">${c>=m?'Memenuhi':'Kurang'}</span>`];}))+'<h4>Waktu tempuh per rute</h4>'+tb(['Rute','Waktu tempuh satu arah','Batas','Status'],S.map(x=>[x.id,nf(x.tr,1)+' hari',nf(st.limit,1)+' hari',`<span class="pill ${x.tr<=st.limit+1e-9?'ok':'bad'}">${x.tr<=st.limit+1e-9?'Memenuhi':'Lewat'}</span>`]))+dsc(r);
+  }
+  return '';
+}
+function kpiDetail(d,r){
+  const [key,lbl,unit,fm,base,tg]=d,ok=r.pass[key];
+  return {title:lbl,html:topBox(fm(r.k[key]),unit,ok,`Target ${tg} · Awal ${fm(base)}`)+kpiBody(key,r)+'<h4>Perbandingan semua alternatif</h4>'+cmpTable(d)};
+}
+function kpiTile(d,r){
+  const [key,lbl,unit,fm,base,tg,est]=d;
+  if(!r.ok)return `<div class="kpi bad"><span class="l">${lbl}</span><span class="v">&mdash;</span><span class="t"><span>Tidak layak</span><span>Target ${tg}</span></span></div>`;
+  const ok=r.pass[key];
+  const warn=ok&&((key==='cost'&&r.k.cost>TGT.cost*0.97)||(key==='total'&&r.k.total>TGT.total*0.98)||(key==='ful'&&r.k.ful<96));
+  const cls=ok?(warn?'warn':'ok'):'bad';
+  DET.push(()=>kpiDetail(d,r));
+  return `<button type="button" class="kpi ${cls}" data-d="${DET.length-1}"><span class="l">${lbl}${est&&!r.custom?' <span class="badge" title="Estimasi: skala dari hasil optimasi skenario dasar">estimasi</span>':''}</span>
+   <span class="v">${fm(r.k[key])} <small>${unit}</small></span>
+   <span class="t"><span>Awal ${fm(base)}</span><span>Target ${tg}</span></span>
+   <span><span class="pill ${cls}">${ok?(warn?'Lolos, tipis':'Lolos'):'Belum lolos'}</span> <span class="more">Rincian &rsaquo;</span></span></button>`;
+}
+const QN=['Q1 ’'+27,'Q2 ’'+27,'Q3 ’'+27,'Q4 ’'+27,'Q1 ’'+28,'Q2 ’'+28,'Q3 ’'+28,'Q4 ’'+28];
+function cashTable(r){return tb(['Triwulan','Arus kas (Rp miliar)','Kumulatif (Rp miliar)'],r.fin.cf.map((v,i)=>[QN[i],(v>=0?'+':'')+nf(v/1000,1),(r.fin.cum[i]>=0?'+':'')+nf(r.fin.cum[i]/1000,1)]));}
+function roleTiles(r){
+  const a=st.alt;
+  if(!r.ok)return '<div class="tile"><div class="l">Tidak ada susunan jaringan yang layak pada batas waktu ini</div></div>';
+  const t=(l,v,s,c,det)=>{DET.push(det);return `<button type="button" class="kpi ${c||''}" data-d="${DET.length-1}"><span class="l">${l}</span><span class="v">${v}</span><span class="t">${s}</span><span class="more">Rincian &rsaquo;</span></button>`;};
+  const fl=fleetOf(a),S=fl.S;
+  const maxT=Math.max(...S.map(x=>x.tr)),maxKn=Math.max(...S.map(x=>x.kn));
+  const p3=Math.min(PT[a].PGD[0],PT[a].TMT[0],PT[a].SRD[0]);
+  const hb=HUB[a],below=PORTS.filter(p=>PT[a][p][0]<STD[p][0]);
+  const fuelShare=100*r.parts.fuel/r.cost;
+  const fleetTbl=tb(['Tipe','Dibutuhkan','Milik terpakai','Sewa','Parkir (lay-up)','Maks sewa'],['S','M','L'].map(tp=>[tp+' ('+SH[tp].cap+' TEU)',fl.f[tp].need,fl.f[tp].used+' dari '+fl.f[tp].own,fl.f[tp].rent,fl.f[tp].idle,fl.f[tp].max]));
+  const routeTbl=tb(['Rute','Kapal','Kecepatan','Kali/mgg','Jumlah kapal','Waktu tempuh'],S.map(x=>[x.id,x.t,nf(x.kn,1)+' kn',x.f+'×',x.N,nf(x.tr,1)+' hari']));
+  switch(st.role){
+   case 'Operasi':return t('Cadangan waktu tempuh',nf(st.limit-maxT,1)+' <small>hari</small>',`<span>Terpanjang ${nf(maxT,1)} hari</span><span>Batas ${nf(st.limit,1)}</span>`,st.limit-maxT>=1?'ok':'warn',
+      ()=>({title:'Cadangan waktu tempuh',html:topBox(nf(st.limit-maxT,1),'hari',null,'Batas satu arah '+nf(st.limit,1)+' hari')+note('Selisih batas waktu tempuh dengan rute yang paling lama. Makin kecil, jadwal makin rawan melewati batas.')+tb(['Rute','Waktu tempuh','Batas','Cadangan'],S.map(x=>[x.id,nf(x.tr,1)+' hari',nf(st.limit,1)+' hari',nf(st.limit-x.tr,1)+' hari']))}))
+     +t('Kapal beroperasi',fl.ships+' <small>kapal</small>',`<span>Awal 8</span><span>Tersedia 16</span>`,'ok',
+      ()=>({title:'Kapal beroperasi',html:topBox(fl.ships,'kapal',null,'8 milik + sewa maksimum 8 = 16 tersedia')+note('Jumlah kapal = waktu satu putaran × frekuensi ÷ 7, dibulatkan ke atas, per rute.')+routeTbl}))
+     +t('Kecepatan tertinggi',nf(maxKn,1)+' <small>knot</small>','<span>Awal 14,0</span>','ok',
+      ()=>({title:'Kecepatan tertinggi',html:topBox(nf(maxKn,1),'knot',null,'Awal 14,0 knot di R1')+note('Kecepatan rendah menghemat BBM tetapi menambah kapal dan waktu tempuh.')+routeTbl}))
+     +t('Kapal sewa dan parkir',`${fl.rent} sewa · ${fl.idle} parkir`,'<span>Lay-up 35% biaya tetap</span>',fl.f.L.ex>0?'bad':'',
+      ()=>({title:'Kapal milik, sewa, dan parkir',html:topBox(`${fl.rent} sewa · ${fl.idle} parkir`,'',null,'Kapal milik tidak terpakai tetap membayar 35% biaya tetap')+fleetTbl+note('Biaya armada tahunan: Rp '+nf(r.parts.fleet/1000,1)+' miliar (awal 236,7).')}));
+   case 'Keuangan':return t('Pendapatan tahunan',nf(r.rev/1000,1)+' <small>Rp miliar</small>',`<span>Awal ${nf(r.old.rev/1000,1)}</span>`,r.rev>=r.old.rev?'ok':'warn',
+      ()=>({title:'Pendapatan tahunan',html:topBox(nf(r.rev/1000,1),'Rp miliar',null,'Awal '+nf(r.old.rev/1000,1)+' miliar')+note('Tarif tetap per TEU (Tabel D.4) × TEU yang benar-benar terangkut × 52 minggu.')+tb(['','Jaringan lama','Alternatif '+a],[['Pendapatan (Rp miliar)',nf(r.old.rev/1000,1),nf(r.rev/1000,1)],['Biaya operasi (Rp miliar)',nf(r.costOld/1000,1),nf(r.cost/1000,1)],['<b>Kontribusi operasi</b>','<b>'+nf((r.old.rev-r.costOld)/1000,1)+'</b>','<b>'+nf(r.contrib/1000,1)+'</b>']])}))
+     +t('Porsi BBM dari biaya',nf(fuelShare,0)+' <small>%</small>',`<span>Awal ${nf(100*r.partsOld.fuel/r.costOld,0)}%</span>`,'',
+      ()=>({title:'Porsi bahan bakar',html:topBox(nf(fuelShare,0),'%',null,'BBM Rp '+nf(r.parts.fuel/1000,1)+' miliar dari total '+nf(r.cost/1000,1)+' miliar')+partsTable(r)}))
+     +t('Biaya armada',nf(r.parts.fleet/1000,1)+' <small>Rp miliar</small>',`<span>Awal ${nf(r.partsOld.fleet/1000,1)}</span><span>${fl.idle} parkir</span>`,'',
+      ()=>({title:'Biaya armada',html:topBox(nf(r.parts.fleet/1000,1),'Rp miliar',null,'Awal '+nf(r.partsOld.fleet/1000,1)+' miliar')+note('365 hari × (kapal milik terpakai × biaya tetap + kapal sewa × biaya sewa + kapal parkir × 35% × biaya tetap).')+fleetTbl}))
+     +t('Efek kenaikan BBM',(r.nw.tons>=0?'+':'')+nf(r.nw.tons/1000,1)+' <small>Rp miliar</small>','<span>per +Rp 1 juta/ton</span>','',
+      ()=>{const rows=[-2,-1,0,1,2,3].map(dp=>{const p=st.fuel+dp,c=costOf(r.nw,p);return [nf(p,1)+(dp===0?' (sekarang)':''),nf(c/1000,1),nf(c/(r.nw.teu*52),2),`<span class="pill ${c/1000<=489?'ok':'bad'}">${c/1000<=489?'≤ 489':'> 489'}</span>`,`<span class="pill ${c/(r.nw.teu*52)<=12.2?'ok':'bad'}">${c/(r.nw.teu*52)<=12.2?'≤ 12,2':'> 12,2'}</span>`];});
+        return {title:'Efek kenaikan harga BBM',html:topBox('+'+nf(r.nw.tons/1000,1),'Rp miliar',null,'tiap kenaikan Rp 1 juta per ton')+note('Konsumsi BBM setahun '+Math.round(r.nw.tons).toLocaleString('id-ID')+' ton, jadi setiap Rp 1 juta per ton menambah biaya sebesar itu.')+tb(['Harga BBM (Rp juta/ton)','Total biaya (miliar)','Biaya per TEU','KPI 2','KPI 1'],rows)};});
+   case 'Komersial':return t('Pemenuhan 3TP terendah',nf(p3,1)+' <small>%</small>','<span>Standar ≥ 95</span>',p3>=95?(p3<95.5?'warn':'ok'):'bad',
+      ()=>({title:'Pemenuhan pelabuhan 3TP',html:topBox(nf(p3,1),'%',p3>=95,'Standar minimal 95%')+tb(['Pelabuhan 3TP','Pemenuhan','Standar','Singgah/mgg'],['PGD','TMT','SRD'].map(p=>[p,nf(PT[a][p][0],1)+'%','≥ 95%',PT[a][p][1]]))+dsc(r)}))
+     +t('Pelabuhan di bawah standar',below.length+' <small>dari 9</small>','<span>Awal 4</span>',below.length===0?'ok':'bad',
+      ()=>({title:'Pelabuhan di bawah standar',html:topBox(below.length,'dari 9',below.length===0,below.length?below.join(', '):'Semua memenuhi standar pemenuhan')+tb(['Pelabuhan','Pemenuhan','Standar','Status'],PORTS.map(p=>[p,nf(PT[a][p][0],1)+'%','≥ '+STD[p][0]+'%',`<span class="pill ${PT[a][p][0]>=STD[p][0]?'ok':'bad'}">${PT[a][p][0]>=STD[p][0]?'Memenuhi':'Di bawah'}</span>`]))+dsc(r)}))
+     +t('Singgah per minggu di 3TP',['PGD','TMT','SRD'].map(p=>PT[a][p][1]).join(' / '),'<span>PGD / TMT / SRD</span><span>Minimum 1</span>','ok',
+      ()=>({title:'Frekuensi singgah',html:topBox(['PGD','TMT','SRD'].map(p=>PT[a][p][1]).join(' / '),'kali/minggu',null,'Pelanggan di timur peduli jadwal; minimum 1 kali per minggu')+tb(['Pelabuhan','Singgah/mgg','Minimum'],PORTS.map(p=>[p,PT[a][p][1],STD[p][1]]))+dsc(r)}))
+     +t('Muatan terangkut',nf(r.nw.teu,0)+' <small>TEU/mgg</small>',`<span>Permintaan ${nf(st.demand,0)}</span><span>Awal 714</span>`,r.pass.ful?'ok':'bad',
+      ()=>({title:'Muatan terangkut',html:topBox(nf(r.nw.teu,0),'TEU/minggu',r.pass.ful,'Permintaan '+nf(st.demand,0)+' TEU/minggu, awal 714 terangkut')+tb(['','TEU/minggu'],[['Permintaan',nf(st.demand,0)],['Terangkut',nf(r.nw.teu,0)],['Belum terangkut',nf(Math.max(0,st.demand-r.nw.teu),0)],['Pemenuhan total',nf(r.k.ful,1)+'%']])}));
+   case 'Manajer Hub':return ['TSM','BNR','KRT'].map(h=>{const v=hb[h];return t('Lahan '+h,nf(v,0)+' <small>/ '+HUBLIM[h]+' TEU</small>',`<span>${nf(100*v/HUBLIM[h],0)}% terpakai</span>`,v>=HUBLIM[h]-0.5?'warn':'ok',
+      ()=>({title:'Lahan penumpukan '+h,html:topBox(nf(v,0),'/ '+HUBLIM[h]+' TEU per minggu',v<HUBLIM[h]-0.5,nf(100*v/HUBLIM[h],0)+'% dari batas',v>=HUBLIM[h]-0.5?'Penuh':'Aman','Penuh')+tb(['','TEU/minggu'],[['Batas lahan',HUBLIM[h]],['Terpakai',nf(v,0)],['Sisa',nf(Math.max(0,HUBLIM[h]-v),0)]])+note('Setiap TEU yang dipindah kapal dihitung satu kali terhadap batas di pelabuhan tempat pemindahan, dan boleh dipindah lebih dari sekali (Q&A no. 14). Lahan yang penuh membuat yard antre.')+dsc(r)}));}).join('')
+     +t('Muatan pindah kapal',Math.round(MOVED[a])+' <small>TEU/mgg</small>','<span>Awal 0 (rute langsung)</span>','',
+      ()=>({title:'Muatan pindah kapal',html:topBox(Math.round(MOVED[a]),'TEU/minggu',null,'Awal 0: rute lama langsung')+note('Biaya pindah kapal: 2 gerakan × tarif pelabuhan pemindahan + Rp 0,50 juta per TEU. Makin banyak pindah kapal, makin penuh yard dan makin tinggi biaya bongkar muat.')+tb(['Hub','Terpakai','Batas'],['TSM','BNR','KRT'].map(h=>[h,nf(hb[h],0),HUBLIM[h]]))+dsc(r)}));
+   default:return t('NPV inkremental',nf(r.fin.npv/1000,1)+' <small>Rp miliar</small>',`<span>Payback triwulan ${r.fin.pay||'>8'}</span>`,r.fin.npv>0?'ok':'bad',
+      ()=>({title:'NPV inkremental',html:topBox(nf(r.fin.npv/1000,1),'Rp miliar',r.fin.npv>0,'Dibanding tetap di jaringan lama, diskonto 3% per triwulan (sekitar 12% per tahun)','Layak','Tidak layak')+note('Arus kas = selisih hasil operasi dengan jaringan lama dikurangi biaya program (asumsi tim, pengali '+nf(st.mult,1)+'×) dan sisa R1, dengan peralihan pada '+MONF[st.tm-1]+' 2027.')+cashTable(r)}))
+     +t('Payback',r.fin.pay?'Triwulan '+r.fin.pay:'> 8 triwulan',`<span>Kas terendah ${nf(Math.min(...r.fin.cum)/1000,1)} miliar</span>`,r.fin.pay&&r.fin.pay<=4?'ok':'warn',
+      ()=>({title:'Payback',html:topBox(r.fin.pay?'Triwulan '+r.fin.pay:'> 8 triwulan','',null,'Saat arus kas kumulatif kembali positif')+cashTable(r)}))
+     +t('Biaya 2027 + sisa R1',nf(r.fin.cost2027/1000,1)+' <small>Rp miliar</small>',`<span>Batas 489</span><span>Sisa ${nf(489-r.fin.cost2027/1000,1)}</span>`,r.fin.cost2027/1000<=489?'ok':'bad',
+      ()=>({title:'Biaya 2027 termasuk sisa R1',html:topBox(nf(r.fin.cost2027/1000,1),'Rp miliar',r.fin.cost2027/1000<=489,'Batas anggaran 489 miliar','Di bawah batas','Melewati batas')+note('Ini analisis transisi tim (bukan KPI 2). Menjumlahkan biaya operasi 2027 yang bercampur jaringan lama, masa peralihan, dan jaringan baru, ditambah sisa komitmen R1.')+tb(['Komponen','Rp miliar'],[['Biaya operasi 2027',nf((r.fin.cost2027-r.fin.sisa)/1000,1)],['Sisa komitmen R1',nf(r.fin.sisa/1000,1)],['<b>Total</b>','<b>'+nf(r.fin.cost2027/1000,1)+'</b>'],['Batas',nf(489,1)]])}))
+     +t('Hasil operasi tahunan',(r.contrib>=0?'+':'')+nf(r.contrib/1000,1)+' <small>Rp miliar</small>',`<span>Awal ${nf((r.old.rev-r.costOld)/1000,1)}</span>`,r.contrib>=0?'ok':'bad',
+      ()=>({title:'Hasil operasi tahunan',html:topBox((r.contrib>=0?'+':'')+nf(r.contrib/1000,1),'Rp miliar',r.contrib>=0,'Pendapatan dikurangi biaya operasi, tahun penuh jaringan baru','Surplus','Defisit')+tb(['','Jaringan lama','Alternatif '+a],[['Pendapatan',nf(r.old.rev/1000,1),nf(r.rev/1000,1)],['Biaya operasi',nf(r.costOld/1000,1),nf(r.cost/1000,1)],['<b>Hasil operasi</b>','<b>'+nf((r.old.rev-r.costOld)/1000,1)+'</b>','<b>'+nf(r.contrib/1000,1)+'</b>']])}));
+  }
+}
+function openDetail(fn){const o=fn(),d=$('dlg');$('dlgT').textContent=o.title;$('dlgB').innerHTML=o.html;if(d.showModal)d.showModal();else d.setAttribute('open','');}
+
+/* ---------- charts ---------- */
+function lineChart(o){
+  const W=o.w||560,H=o.h||270,m={l:46,r:o.endLbl?34:(o.target!=null?34:26),t:14,b:34};
+  const xs=o.xs,xmin=xs[0],xmax=xs[xs.length-1];
+  let all=[];o.series.forEach(s=>s.ys.forEach(v=>{if(v!=null)all.push(v);}));if(o.target!=null)all.push(o.target);
+  let ymin=o.yMin!=null?o.yMin:Math.min(...all),ymax=o.yMax!=null?o.yMax:Math.max(...all);
+  const pad=(ymax-ymin)*0.08||1;if(o.yMin==null)ymin-=pad;if(o.yMax==null)ymax+=pad;
+  const sx=x=>m.l+(x-xmin)/(xmax-xmin)*(W-m.l-m.r), sy=y=>H-m.b-(y-ymin)/(ymax-ymin)*(H-m.t-m.b);
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${o.label}">`;
+  const rawStep=(ymax-ymin)/4,pw=Math.pow(10,Math.floor(Math.log10(rawStep))),nm=rawStep/pw,step=(nm<=1?1:nm<=2?2:nm<=2.5?2.5:nm<=5?5:10)*pw;
+  for(let v=Math.ceil(ymin/step)*step;v<=ymax+1e-9;v+=step){const y=sy(v);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${o.yf(v)}</text>`;}
+  (o.xt||[]).forEach(t=>{s+=`<text x="${sx(t)}" y="${H-12}" text-anchor="middle">${o.xf?o.xf(t):t}</text>`;});
+  if(o.zero&&ymin<0&&ymax>0)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(0)}" y2="${sy(0)}" stroke="var(--muted)" stroke-width="1.5"/>`;
+  if(o.target!=null)s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${sy(o.target)}" y2="${sy(o.target)}" stroke="var(--bad)" stroke-dasharray="6 5" stroke-width="1.6"/><text x="${W-m.r+4}" y="${sy(o.target)+4}" style="fill:var(--bad)" class="lbl">${o.tl||'target'}</text>`;
+  if(o.xCur!=null)s+=`<line x1="${sx(o.xCur)}" x2="${sx(o.xCur)}" y1="${m.t}" y2="${H-m.b}" stroke="var(--ink)" stroke-dasharray="3 4" opacity=".55"/>`;
+  o.series.forEach(se=>{
+    let d='',pen=false;
+    se.ys.forEach((v,i)=>{if(v==null){pen=false;return;}d+=(pen?'L':'M')+sx(xs[i]).toFixed(1)+','+sy(v).toFixed(1);pen=true;});
+    s+=`<path d="${d}" fill="none" stroke="${se.color}" stroke-width="${se.bold?3.4:2}" stroke-linejoin="round" stroke-linecap="round" opacity="${se.bold?1:.75}"/>`;
+    if(o.dots)se.ys.forEach((v,i)=>{if(v!=null)s+=`<circle cx="${sx(xs[i])}" cy="${sy(v)}" r="${se.bold?4:3}" fill="${se.color}"/>`;});
+    if(o.xCur!=null&&se.cur!=null)s+=`<circle cx="${sx(o.xCur)}" cy="${sy(se.cur)}" r="5.5" fill="${se.color}" stroke="var(--card)" stroke-width="2"/>`;
+    let li=-1;se.ys.forEach((v,i)=>{if(v!=null)li=i;});
+    if(li>=0&&o.endLbl)s+=`<text x="${sx(xs[li])+6}" y="${sy(se.ys[li])+4}" class="lbl" style="fill:${se.color}">${se.name}</text>`;
+  });
+  return s+'</svg>';
+}
+function stacked(res){
+  const rows=[['Jaringan lama',res.partsOld,res.costOld],['Alternatif '+res.alt,res.parts,res.cost]];
+  const cols=[['fleet','Armada','#5b7fa6'],['fuel','BBM','#e0902b'],['port','Singgah','#7a6bb0'],['hand','Bongkar muat','#3da58a']];
+  const max=Math.max(res.costOld,res.cost,TGT.total*1000)*1.06;
+  const W=560,m={l:100,r:40},bw=W-m.l-m.r;
+  let s=`<svg class="chart" viewBox="0 0 560 196" width="100%" role="img" aria-label="Struktur biaya tahunan">`;
+  rows.forEach((r,i)=>{
+    const y=18+i*64;let x=m.l;
+    s+=`<text x="${m.l-8}" y="${y+27}" text-anchor="end" class="lbl" style="fill:var(--ink)">${r[0]}</text>`;
+    cols.forEach(c=>{const w=r[1][c[0]]/max*bw;s+=`<rect x="${x}" y="${y}" width="${w}" height="40" fill="${c[2]}"/>`;if(w>58)s+=`<text x="${x+w/2}" y="${y+25}" text-anchor="middle" style="fill:#fff;font-weight:700">${nf(r[1][c[0]]/1000,0)}</text>`;x+=w;});
+    s+=`<text x="${x+6}" y="${y+25}" class="lbl" style="fill:var(--ink)">${nf(r[2]/1000,1)}</text>`;
+  });
+  const tx=m.l+TGT.total*1000/max*bw;
+  s+=`<line x1="${tx}" x2="${tx}" y1="8" y2="134" stroke="var(--bad)" stroke-dasharray="6 5" stroke-width="1.8"/><text x="${tx}" y="152" text-anchor="middle" style="fill:var(--bad)" class="lbl">target 489</text>`;
+  cols.forEach((c,i)=>{s+=`<rect x="${m.l+i*100}" y="170" width="12" height="12" rx="3" fill="${c[2]}"/><text x="${m.l+i*100+17}" y="181">${c[1]}</text>`;});
+  return s+'</svg>';
+}
+
+/* ---------- panel ---------- */
+function allRes(){const o={};ALL.forEach(a=>o[a]=evalAlt(a,st));return o;}
+function panelKeu(r){
+  if(!r.ok)return '<p class="note">Tidak ada susunan jaringan yang layak untuk alternatif ini pada batas waktu tempuh yang dipilih.</p>';
+  const f=r.fin,ac=ALTS[st.alt].color;
+  const cumAll=ALL.map(a=>R[a].ok?R[a].fin.cum.map(v=>v/1000):null);
+  const names=ALL;
+  const series=names.map((a,i)=>cumAll[i]?{name:a,color:ALTS[a].color,ys:cumAll[i],bold:a===st.alt}:null).filter(Boolean);
+  const post=f.cf[7]-(r.contrib/1000>-1e9?0:0);
+  const steady=r.contrib-2400;
+  return `<div class="tiles">
+   <div class="tile"><div class="l">NPV inkremental (12%)</div><div class="v" style="color:${f.npv>0?'var(--ok)':'var(--bad)'}">${nf(f.npv/1000,1)}</div><div class="s">Rp miliar vs tetap di jaringan lama</div></div>
+   <div class="tile"><div class="l">Payback</div><div class="v">${f.pay?'Triwulan '+f.pay:'> 8 triwulan'}</div><div class="s">kas kumulatif turun ke ${nf(Math.min(...f.cum)/1000,1)} miliar</div></div>
+   <div class="tile"><div class="l">Biaya 2027 + sisa R1</div><div class="v" style="color:${f.cost2027/1000<=489?'var(--ok)':'var(--bad)'}">${nf(f.cost2027/1000,1)}</div><div class="s">batas 489 &middot; cadangan ${nf(489-f.cost2027/1000,1)} miliar</div></div>
+   <div class="tile"><div class="l">Biaya program</div><div class="v">${nf(f.programTotal/1000,1)}</div><div class="s">Rp miliar 2027&ndash;2028 (asumsi tim)</div></div>
+   <div class="tile"><div class="l">Hasil operasi tahun penuh</div><div class="v">${r.contrib>=0?'+':''}${nf(r.contrib/1000,1)}</div><div class="s">sebelum biaya rutin program 2,4 miliar/tahun</div></div>
+  </div>
+  <div class="two">
+   <div><h3>Struktur biaya tahunan</h3><p class="note">Penghematan terbesar datang dari BBM. Bongkar muat naik karena pindah kapal bertambah.</p>${stacked(r)}</div>
+   <div><h3>Arus kas inkremental kumulatif</h3><p class="note">Garis tebal adalah alternatif terpilih. Rp miliar per triwulan, Q1 2027 sampai Q4 2028.</p>
+    ${lineChart({label:'Arus kas kumulatif',xs:[1,2,3,4,5,6,7,8],series,xt:[1,2,3,4,5,6,7,8],xf:q=>'Q'+(q<=4?q+" '27":(q-4)+" '28"),yf:v=>nf(v,0),zero:true,dots:true,h:250})}
+    <div class="legend-row">${names.map(a=>`<span><i style="background:${ALTS[a].color}"></i>${a} · ${R[a].ok?nf(R[a].fin.cum[7]/1000,1)+' miliar di Q4 2028':'tidak layak'}</span>`).join('')}</div>
+   </div></div>`;
+}
+function panelCmp(){
+  const I=v=>Math.round(v).toLocaleString('id-ID');
+  const rows=[
+   ['Biaya per TEU (Rp juta)',r=>nf(r.k.cost,2),r=>r.k.cost,0,'14,31'],
+   ['Total biaya (Rp miliar)',r=>nf(r.k.total,1),r=>r.k.total,0,'531,4'],
+   ['Utilisasi slot total (%)',r=>nf(r.k.util,1),r=>r.k.util,1,'24,8'],
+   ['Utilisasi arah balik (%)',r=>nf(r.k.balik,1),r=>r.k.balik,1,'11,2'],
+   ['Pemenuhan permintaan (%)',r=>nf(r.k.ful,1),r=>r.k.ful,1,'86,2'],
+   ['Emisi CO₂ (ton/tahun)',r=>I(r.k.em),r=>r.k.em,0,'56.264'],
+   ['Intensitas emisi (kg/TEU-km)',r=>nf(r.k.int,3),r=>r.k.int,0,'0,711'],
+   ['Pelanggaran frekuensi/waktu',r=>r.k.viol,r=>r.k.viol,0,'3'],
+   ['KPI lolos (dari 8)',r=>r.n,r=>r.n,1,'0'],
+   ['Hasil operasi (Rp miliar)',r=>(r.contrib>=0?'+':'')+nf(r.contrib/1000,1),r=>r.contrib,1,'−109,9'],
+   ['NPV inkremental (Rp miliar)',r=>nf(r.fin.npv/1000,1),r=>r.fin.npv,1,'—'],
+   ['Biaya 2027 + sisa R1 (Rp miliar)',r=>nf(r.fin.cost2027/1000,1),r=>r.fin.cost2027,0,'—'],
+   ['Muatan pindah kapal (TEU/mgg)',r=>Math.round(MOVED[r.alt]),r=>MOVED[r.alt],0,'0']];
+  let h='<div class="tscroll"><table><thead><tr><th></th><th>Kondisi awal</th>'+ALL.map(a=>`<th style="color:${ALTS[a].color}">${a} · ${ALTS[a].name}</th>`).join('')+'</tr></thead><tbody>';
+  rows.forEach(rw=>{
+    const vals=ALL.map(a=>R[a].ok?rw[2](R[a]):null);
+    const live=vals.filter(v=>v!=null);
+    const best=live.length?(rw[3]?Math.max(...live):Math.min(...live)):null;
+    h+=`<tr><td>${rw[0]}</td><td style="background:var(--soft);color:var(--muted);font-weight:700">${rw[4]}</td>`+ALL.map((a,i)=>R[a].ok?`<td class="${Math.abs(vals[i]-best)<1e-9?'win':''}">${rw[1](R[a])}</td>`:'<td class="na">tidak layak</td>').join('')+'</tr>';
+  });
+  return h+'</tbody></table></div>';
+}
+function panelSen(){
+  const gx=[];for(let v=8.8;v<=16.51;v+=0.7)gx.push(+v.toFixed(2));
+  const gd=[];for(let v=708;v<=933;v+=15)gd.push(v);gd.push(828);gd.sort((a,b)=>a-b);const gd2=[...new Set(gd)];
+  const mk=(grid,key)=>ALL.map(a=>{
+    const ys=grid.map(v=>{const o=Object.assign({},st);o[key]=v;const r=evalAlt(a,o);return r.ok?r.k.cost:null;});
+    return {name:a,color:ALTS[a].color,ys,bold:a===st.alt,cur:R[a].ok?R[a].k.cost:null};});
+  // titik patah A,B,C pada BBM
+  const brk=a=>{let lo=8.8,hi=30;for(let i=0;i<40;i++){const m=(lo+hi)/2;const o=Object.assign({},st,{fuel:m});const r=evalAlt(a,o);if(r.ok&&r.k.cost<=TGT.cost)lo=m;else hi=m;}return lo;};
+  const bk=ALL.map(a=>R[a].ok?brk(a):null);
+  return `<div class="two">
+   <div><h3>Biaya per TEU menurut harga BBM</h3><p class="note">Garis putus-putus merah adalah target Rp 12,2 juta. Garis vertikal adalah posisi slider.</p>
+    ${lineChart({label:'Biaya per TEU menurut harga BBM',xs:gx,series:mk(gx,'fuel'),target:TGT.cost,tl:'12,2',xCur:st.fuel,xt:[9,11,13,15],xf:v=>nf(v,0),yf:v=>nf(v,1),endLbl:true,dots:false})}
+    <div class="legend-row">${ALL.map((a,i)=>`<span><i style="background:${ALTS[a].color}"></i>${a} · titik patah ${bk[i]?nf(bk[i],2)+' juta/ton ('+(bk[i]>FUEL0?'+':'')+nf((bk[i]/FUEL0-1)*100,1)+'%)':'tidak layak'}</span>`).join('')}</div></div>
+   <div><h3>Biaya per TEU menurut beban muatan</h3><p class="note">Di antara tiga titik hasil optimasi (708, 828, 933) nilainya estimasi interpolasi.</p>
+    ${lineChart({label:'Biaya per TEU menurut beban muatan',xs:gd2,series:mk(gd2,'demand'),target:TGT.cost,tl:'12,2',xCur:st.demand,xt:[708,768,828,880,933],xf:v=>v,yf:v=>nf(v,1)})}
+    <p class="hint">Catatan kasus: pada lonjakan arus pergi 115% (953 TEU) hanya B yang memenuhi standar; A layak untuk 85&ndash;108% pada rencana tetap.</p></div></div>`;
+}
+function panelPort(){
+  const a=st.alt,d=PT[a];
+  let h=`<p class="note">${a==='D'?'Hasil hitung rute rancangan sendiri pada asumsi slider saat ini.':'Hasil model pada skenario dasar (Tabel 5 laporan).'} Pemenuhan dan singgah per minggu dibandingkan standar kasus. Pelabuhan 3TP bertanda *.</p><div class="tscroll">`+'<table><thead><tr><th>Pelabuhan</th><th>Pemenuhan</th><th>Standar</th><th></th><th>Singgah/mgg</th><th>Minimum</th></tr></thead><tbody>';
+  PORTS.forEach(p=>{const [f,c]=d[p],s=STD[p];const bad=f<s[0]||c<s[1];const star=(p==='PGD'||p==='TMT'||p==='SRD')?'*':'';
+    h+=`<tr><td>${p}${star}</td><td>${nf(f,1)}%</td><td>≥ ${s[0]}%</td><td><div class="bar2"><i class="${bad?'bad':''}" style="width:${Math.min(100,f)}%"></i></div></td><td>${c}</td><td>≥ ${s[1]}</td></tr>`;});
+  return h+'</tbody></table></div>';
+}
+function panelPlan(r){
+  const tm=st.tm;
+  const ph=[['Mobilisasi',1,1],['Pengadaan kapal',1,3],['Kesiapan sistem dan awak',2,tm-1],['Uji coba jadwal',tm-1,tm-1],['Peralihan',tm,tm,1],['Stabilisasi',tm+1,tm+1],['Optimasi',tm+2,12]].filter(p=>p[1]<=12&&p[2]>=p[1]);
+  let h=`<p class="note">Peralihan serentak pada ${MONF[tm-1]} 2027. Jaringan lama tetap utuh sebelum tanggal itu. Geser slider bulan peralihan untuk melihat jadwal dan dampaknya.</p><div class="tscroll"><div class="gantt"><div></div>`+MON.map(m=>`<div class="mh">${m}</div>`).join('');
+  ph.forEach(p=>{h+=`<div>${p[0]}</div>`;for(let m=1;m<=12;m++){h+=(m>=p[1]&&m<=p[2])?`<div class="bar ${p[3]?'sw':''}" style="grid-column:${m+1}"></div>`:`<div class="cell" style="grid-column:${m+1}"></div>`;}});
+  h+='</div></div>';
+  const g=[['G0','31 Januari','Tim transisi aktif, R7 diperlambat, permohonan trayek diajukan'],['G1',`akhir ${MONF[Math.max(0,tm-3)]}`,'Kontrak sewa, survei kapal S, kuota lahan hub tertulis, persetujuan trayek'],['G2 (go/no-go)',`23 ${MONF[tm-2]}`,'Tujuh kapal tambahan laik laut, uji coba PGD dan SRD ≥ 95%'],['G3',`akhir ${MONF[Math.min(11,tm)]}`,'Empat minggu berturut-turut pemenuhan ≥ 95%, R7 ≤ 14,2 hari']];
+  h+='<div class="trig" style="margin-top:14px">'+g.map(x=>`<div><b style="min-width:110px">${x[0]}</b><span><b style="display:inline">${x[1]}.</b> ${x[2]}</span></div>`).join('')+'</div>';
+  if(r.ok){const o=Object.assign({},st,{tm:Math.min(12,tm+1)});const r2=evalAlt(st.alt,o);
+    h+=`<p class="note" style="margin-top:12px">Mundur satu bulan lagi: biaya 2027 ${r2.fin.cost2027>r.fin.cost2027?'+':''}${nf((r2.fin.cost2027-r.fin.cost2027)/1000,1)} miliar dan NPV ${nf((r2.fin.npv-r.fin.npv)/1000,1)} miliar.</p>`;}
+  return h;
+}
+function panelTrg(){
+  const dem=100*st.demand/828, lim=st.limit;
+  const T=[
+   [dem<90,'Permintaan di bawah 90% selama 4 minggu','Intensifkan program muatan balik dan negosiasikan pengembalian sewa. Pada ≤ 84% hentikan sementara R4 (TRB tetap dilayani R8).'],
+   [false,'Permintaan ≤ 84%','Hentikan sementara R4. Biaya per TEU turun dari Rp 12,31 juta ke Rp 11,52 juta. Di luar jangkauan slider (minimum 85%).'],
+   [dem>=105&&st.demand<933,'Lonjakan arus pergi ≥ 105%','Mulai siapkan peralihan ke GURITA dengan kapal L di R2. Di atas 108% A tidak lagi memenuhi standar. Bila kenaikan berasal dari muatan balik, A tetap layak.'],
+   [st.fuel>=12.5,'Harga BBM ≥ Rp 12,5 juta per ton','Perketat kontrol kecepatan dan tinjau kontrak pasokan. Titik patah biaya A pada Rp 13,5 juta per ton.'],
+   [lim<14.5&&lim>=11.86,'Batas waktu tempuh diperketat','13 hari: R7 ke 12 knot. 12 hari: R7 ke 13 knot. B dan C gugur di bawah 13,22 hari.'],
+   [lim<11.86,'Batas waktu tempuh di bawah 11,86 hari','Rancang ulang jaringan. Tidak ada susunan yang layak pada pola yang ada.'],
+   [R[st.alt].ok&&R[st.alt].fin.cost2027/1000>489,'Biaya 2027 melewati Rp 489 miliar','Peralihan terlalu lambat. Majukan peralihan ke April atau Mei.']
+  ];
+  return '<p class="note">Buku panduan pemicu dari laporan. Baris kuning aktif pada pengaturan slider saat ini.</p><div class="trig">'+T.map(t=>`<div class="${t[0]?'on':''}"><span class="pill ${t[0]?'warn':''}" style="${t[0]?'':'background:var(--line);color:var(--muted)'}">${t[0]?'Aktif':'Siaga'}</span><span><b>${t[1]}</b>${t[2]}</span></div>`).join('')+'</div>';
+}
+
+/* ---------- render ---------- */
+let R={};
+function render(){
+  R=allRes();DET=[];
+  const r=R[st.alt],al=ALTS[st.alt];
+  if(R.D.ok){PT.D=R.D.pt;HUB.D=R.D.hub;MOVED.D=R.D.moved;}
+  else{PT.D=Object.fromEntries(PORTS.map(p=>[p,[0,0]]));HUB.D={TSM:0,BNR:0,KRT:0};MOVED.D=0;}
+  document.querySelectorAll('#altSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.alt===st.alt));
+  document.querySelectorAll('#roleSeg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.role===st.role));
+  document.querySelectorAll('#limits button').forEach(b=>b.setAttribute('aria-pressed',parseFloat(b.dataset.lim)===st.limit));
+  document.querySelectorAll('#tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===st.tab));
+  for(const id of ['demand','fuel','tm','mult'])$(id).value=st[id];
+  $('demandOut').textContent=nf(st.demand,0)+' TEU/mgg ('+nf(100*st.demand/828,0)+'%)';
+  $('demandBadge').innerHTML=isExact(st.demand)?'<span class="badge exact">titik hasil optimasi</span>':'<span class="badge">estimasi interpolasi</span>';
+  $('fuelOut').textContent='Rp '+nf(st.fuel,1)+' jt';
+  $('tmOut').textContent=MONF[st.tm-1];
+  $('multOut').textContent=nf(st.mult,1)+'×';
+  $('limNote').textContent=feasible('A',st.limit)?(st.limit<14.5?'A menaikkan kecepatan R7. B dan C '+(feasible('B',st.limit)?'masih layak.':'tidak layak.'):'Batas kasus 14,5 hari.'):'Di bawah 11,86 hari tidak ada susunan yang layak.';
+  $('map').closest('.mapcard').style.setProperty('--bn',BANNER[st.alt]);
+  $('bTitle').textContent='ALTERNATIF '+st.alt+'  ·  '+al.name;
+  $('bSub').textContent=al.tag;
+  const rt=routesOf(st.alt,st.limit);
+  drawMap(st.alt,rt);
+  $('overlay').hidden=r.ok;
+  $('footNote').textContent=st.alt==='D'?'Angka pelabuhan dan hub dihitung ulang mengikuti rute dan slider.':'Angka pelabuhan dan hub adalah hasil optimasi skenario dasar.';
+  updateBuilder(r);
+  if(!r.ok&&st.alt==='D')$('overlayMsg').textContent='Belum ada rute aktif. Aktifkan rute di panel Rancang rute sendiri atau mulai dari A, B, atau C.';
+  else if(!r.ok)$('overlayMsg').textContent='Alternatif '+st.alt+' tidak layak pada batas waktu tempuh '+nf(st.limit,1)+' hari. '+(st.alt==='A'?'Jaringan harus dirancang ulang di bawah 11,86 hari.':'B dan C gugur di bawah 13,22 hari; coba alternatif A.');
+  $('legend').innerHTML=rt.map(x=>`<div class="lg" data-r="${x[0]}" role="button" tabindex="0" aria-pressed="${FOCUS===x[0]}" title="Klik untuk menyorot ${x[0]}"><i style="background:${ROUTE[x[0]].c}"></i><div><b>${x[0]} · kapal ${x[1]} (${SH[x[1]].cap} TEU)</b><span>${nf(x[2],1)} kn · ${x[3]}×/mgg · ${x[4]} kapal</span><span>waktu tempuh ${nf(x[5],1)} hari</span></div></div>`).join('');
+  if(r.ok){$('score').textContent=r.n+'/8';$('score').style.color=r.n===8?'var(--ok)':'var(--bad)';
+    $('scoreT').textContent=r.n===8?'Semua KPI kasus tercapai':(8-r.n)+' KPI belum tercapai';
+    $('scoreS').textContent=st.alt==='D'?'Rute rancangan sendiri. Penugasan muatan heuristik, bisa selisih beberapa persen dari optimasi.':'Alternatif '+st.alt+' pada asumsi saat ini';}
+  else{$('score').textContent='—';$('score').style.color='var(--bad)';$('scoreT').textContent=st.alt==='D'?'Belum ada rute aktif':'Tidak layak';$('scoreS').textContent=st.alt==='D'?'Aktifkan minimal satu rute':'Batas waktu tempuh terlalu ketat untuk jaringan ini';}
+  $('role').innerHTML=`<p><b style="color:var(--ink)">${st.role}.</b> ${ROLEQ[st.role]}</p><div class="rg">${roleTiles(r)}</div>`;
+  $('kgrid').innerHTML=KDEF.map(d=>kpiTile(d,r)).join('');
+  const P={keu:()=>panelKeu(r),cmp:panelCmp,sen:panelSen,port:panelPort,plan:()=>panelPlan(r),trg:panelTrg};
+  $('panel').innerHTML=P[st.tab]();
+}
+buildStatic();render();
+</script>
+</body>
+</html>
